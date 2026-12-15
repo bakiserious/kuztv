@@ -1079,3 +1079,10 @@ html.port #d-btns .dplay{min-width:0;width:100%}
 #guide .g-help{position:absolute;left:60px;bottom:24px;color:#777;font-size:21px}
 body.osdon #skipbtn{bottom:330px}
 body.osdon #nextcard{bottom:330px}
+
+/* canlı geri sarma düğmeleri: fare/dokunmatikte görünür (TV'de kumanda tuşları) */
+#livenav{display:none;position:absolute;right:80px;bottom:150px;gap:12px}
+body.mouse #livenav:not(.hide),.touch #livenav:not(.hide){display:flex}
+#livenav button{padding:14px 22px;border-radius:10px;border:2px solid rgba(255,255,255,.35);background:rgba(20,20,20,.8);color:#fff;font-size:26px;font-weight:700;cursor:pointer}
+#livenav button:hover{background:#e50914;border-color:#e50914}
+.touch #livenav{right:20px;left:20px;justify-content:center;flex-wrap:wrap}

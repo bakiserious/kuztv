@@ -48,13 +48,15 @@ function loadXtream() {
   var c = S.cfg, base = c.server, u = encodeURIComponent(c.user), p = encodeURIComponent(c.pass);
   return xtApi('').then(function (info) {
     if (!info || !info.user_info || String(info.user_info.auth) !== '1') throw new Error('Kullanıcı adı veya şifre hatalı');
+    srvClock(info.server_info);
     return Promise.all([xtApi('get_live_categories'), xtApi('get_live_streams'), xtApi('get_vod_categories'), xtApi('get_vod_streams'),
       xtApi('get_series_categories'), xtApi('get_series')]);
   }).then(function (r) {
     function catMap(list) { var m = {}; arr(list).forEach(function (c) { m[c.category_id] = c.category_name; }); return m; }
     var lc = catMap(r[0]), vc = catMap(r[2]), sc = catMap(r[4]);
     S.items.live = arr(r[1]).map(function (s) { return { k: 'live', id: 'l' + s.stream_id, name: s.name, logo: s.stream_icon, cat: lc[s.category_id] || 'Diğer',
-      url: base + '/live/' + u + '/' + p + '/' + s.stream_id + '.ts' }; });
+      url: base + '/live/' + u + '/' + p + '/' + s.stream_id + '.ts',
+      arc: String(s.tv_archive) === '1' ? Math.max(1, +s.tv_archive_duration || 1) : 0, xc: { b: base, u: u, p: p, id: s.stream_id } }; });
     S.items.movie = arr(r[3]).map(function (s) { return { k: 'movie', id: 'm' + s.stream_id, vid: s.stream_id, name: s.name, logo: s.stream_icon, cat: vc[s.category_id] || 'Diğer',
       rating: parseFloat(s.rating) || 0, added: +s.added || 0, url: base + '/movie/' + u + '/' + p + '/' + s.stream_id + '.' + (s.container_extension || 'mp4') }; });
     S.items.series = arr(r[5]).map(function (s) { return { k: 'series', id: 's' + s.series_id, sid: s.series_id, name: s.name, logo: s.cover, cat: sc[s.category_id] || 'Diğer',
@@ -74,11 +76,14 @@ function loadM3U() {
       ln = ln.trim();
       if (ln.indexOf('#EXTINF') === 0) {
         var g = /group-title="([^"]*)"/.exec(ln), lg = /tvg-logo="([^"]*)"/.exec(ln), c = ln.lastIndexOf(',');
-        cur = { name: c >= 0 ? ln.slice(c + 1).trim() : 'Kanal', logo: lg ? lg[1] : '', cat: g && g[1] ? g[1] : 'Diğer' };
+        var cd = /(?:catchup-days|tvg-rec|timeshift)="(\d+)"/i.exec(ln);
+        cur = { name: c >= 0 ? ln.slice(c + 1).trim() : 'Kanal', logo: lg ? lg[1] : '', cat: g && g[1] ? g[1] : 'Diğer', arc: cd ? +cd[1] : 0 };
       } else if (cur && ln && ln[0] !== '#') {
         var k = /\/series\//i.test(ln) ? 'series' : (/\/movie\//i.test(ln) || /\.(mp4|mkv|avi)(\?|$)/i.test(ln)) ? 'movie' : 'live';
         cur.k = k; cur.url = ln; cur.id = k[0] + (n++) + '_' + ln.split('/').pop(); cur.added = n;
         if (k === 'series') cur.ep = true;
+        if (k === 'live' && cur.arc) { var xm = /^(https?:\/\/[^\/]+)\/(?:live\/)?([^\/]+)\/([^\/]+)\/(\d+)(?:\.\w+)?(?:\?.*)?$/i.exec(ln); if (xm) cur.xc = { b: xm[1], u: xm[2], p: xm[3], id: xm[4] }; else cur.arc = 0; }
+        else delete cur.arc;
         out[k].push(cur); cats[k][cur.cat] = 1; cur = null;
       }
     });
@@ -2018,6 +2023,7 @@ function failPlay(x, why) {
 function play(x, list, idx, startMs) {
   if (PV.on || PV.t) prevStop();
   if (x !== S.cur) {
+    S.ts = null; S.lp = null; S.tsPend = null;
     SUBST.t = '';
     S.endRetry = 0; S.lastPos = startMs || 0; S.lastX = x;
     var pt = S.view === 'browse' || S.stack.some(function (s) { return s.v === 'browse'; }) ? B.tab : '';
@@ -2049,7 +2055,7 @@ function play(x, list, idx, startMs) {
     $('#av').classList.add('on');
     try { AV.stop(); AV.close(); } catch (e) {}
     try {
-      AV.open(x.url);
+      AV.open(srcUrl(x));
       AV.setDisplayRect(0, 0, 1920, 1080);
       try { AV.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX'); } catch (e) {}
       try { AV.setStreamingProperty('ADAPTIVE_INFO', 'STARTBITRATE=HIGHEST'); } catch (e) {}
@@ -2078,7 +2084,7 @@ function play(x, list, idx, startMs) {
     if (AV) { try { AV.stop(); AV.close(); } catch (e) {} $('#av').classList.remove('on'); }
     html5.classList.add('on');
     stopHp();
-    var u = x.url, isHls = /\.m3u8(\?|$)/i.test(u), isTs = !isHls && (/\.ts(\?|$)/i.test(u) || x.k === 'live');
+    var u = srcUrl(x), isHls = /\.m3u8(\?|$)/i.test(u), isTs = !isHls && (/\.ts(\?|$)/i.test(u) || x.k === 'live');
     if (isTs && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
       var mp = mpegts.createPlayer({ type: 'mpegts', isLive: x.k === 'live', url: u }, { enableWorker: true, liveBufferLatencyChasing: x.k === 'live', lazyLoad: false });
       mp.attachMediaElement(html5); mp.load();
@@ -2125,7 +2131,11 @@ function times() {
 }
 function updBar() {
   var t = times(), live = S.cur && S.cur.k === 'live', p = 0, txt = '';
-  if (live) {
+  if (live && (S.ts && S.ts.x === S.cur || S.lp)) {
+    var bh = Math.max(0, srvNow() - watchAt()), e0 = S.epg && S.epg.now, wa = watchAt() / 1000;
+    p = e0 && e0.e > e0.s && wa >= e0.s ? Math.max(0, Math.min(1, (wa - e0.s) / (e0.e - e0.s))) : 1;
+    txt = (S.lp ? '⏸  ' : '⏪  ') + 'Canlıdan ' + dkTxt(bh) + ' geride';
+  } else if (live) {
     var e = S.epg && S.epg.now;
     if (e && e.e > e.s) { p = Math.max(0, Math.min(1, (Date.now() / 1000 - e.s) / (e.e - e.s))); txt = hm(e.s) + ' – ' + hm(e.e); }
     else { p = 1; txt = 'CANLI'; }
@@ -2137,7 +2147,8 @@ function osd(s, stay) {
   var x = S.cur || {};
   $('#osd-t').textContent = (x.k === 'live' ? (S.playIdx + 1) + '   ' : '') + (x.ep && x.sname ? x.sname + ' — ' + x.name : x.name || '');
   var extra = x.k === 'live'
-    ? (S.epg ? 'Şimdi: ' + S.epg.now.title + (S.epg.next ? '   •   Sonra: ' + S.epg.next.title + ' (' + hm(S.epg.next.s) + ')' : '') : 'OK: kanal listesi   •   Yukarı/Aşağı veya numara: kanal değiştir')
+    ? (S.ts && S.ts.x === x ? 'Sol/Sağ: 1 dk geri/ileri   •   ⏪/⏩: 10 dk   •   Yeşil: canlıya dön'
+      : (x.arc && x.xc ? 'Sol ok: geri sar   •   Yeşil: programı baştan   •   ' : '') + (S.epg ? 'Şimdi: ' + S.epg.now.title + (S.epg.next ? '   •   Sonra: ' + S.epg.next.title + ' (' + hm(S.epg.next.s) + ')' : '') : 'OK: kanal listesi   •   Yukarı/Aşağı veya numara: kanal değiştir'))
     : (x.ep ? 'Sağ/Sol: sar   •   P+ / N: sonraki bölüm   •   P− / P: önceki bölüm   •   Aşağı: ses ve altyazı' : 'Aşağı: ses ve altyazı   •   Sağ/Sol: ileri/geri sar');
   $('#osd-s').textContent = s || extra;
   updBar(); epButtons();
@@ -2270,6 +2281,76 @@ function togglePause() {
     else { if (html5.paused) { html5.play(); osd(''); } else { html5.pause(); osd('⏸ Duraklatıldı', true); } }
   } catch (e) {}
 }
+/* ---------- CANLI GERİ SARMA (IPTV sağlayıcının arşivi / catch-up) ----------
+   Arşivi olan kanallarda canlı yayın geri sarılır, duraklatılır, program baştan izlenir.
+   Sunucu saati ve saat dilimi Xtream bilgisinden alınır. */
+function srvClock(si) {
+  if (!si) return;
+  var ts = +si.timestamp_now, m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)/.exec(String(si.time_now || ''));
+  if (!ts) return;
+  var o = { skew: ts * 1000 - Date.now(), tz: m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) - ts * 1000 : null };
+  if (o.tz != null) o.tz = Math.round(o.tz / 900000) * 900000;
+  S.srv = o; try { store('kz_srv', o); } catch (e) {}
+}
+function srvInfo() { if (!S.srv) { try { S.srv = store('kz_srv') || null; } catch (e) {} } return S.srv || { skew: 0, tz: null }; }
+function srvNow() { return Date.now() + (srvInfo().skew || 0); }
+function watchAt() {
+  if (S.lp) return S.lp.at;
+  if (S.ts && S.ts.x === S.cur) return S.ts.at + (Date.now() - S.ts.t0);
+  return srvNow();
+}
+function dkTxt(ms) { var m = Math.round(ms / 60000); if (m < 60) return m + ' dk'; return Math.floor(m / 60) + ' sa ' + (m % 60) + ' dk'; }
+function tsUrl(x, at) {
+  var c = x.xc, inf = srvInfo(), tz = inf.tz != null ? inf.tz : -new Date().getTimezoneOffset() * 60000;
+  var d = new Date(at + tz), z = function (n) { return ('0' + n).slice(-2); };
+  var start = d.getUTCFullYear() + '-' + z(d.getUTCMonth() + 1) + '-' + z(d.getUTCDate()) + ':' + z(d.getUTCHours()) + '-' + z(d.getUTCMinutes());
+  var dur = Math.max(1, Math.floor((srvNow() - at) / 60000));
+  return c.b + '/timeshift/' + c.u + '/' + c.p + '/' + dur + '/' + start + '/' + c.id + '.ts';
+}
+function srcUrl(x) {
+  if (x && x.k === 'live' && x.xc && S.ts && S.ts.x === x) {
+    var at = Math.floor(S.ts.at / 60000) * 60000;     /* sunucu dakika başından başlatır */
+    S.ts.at = at; S.ts.t0 = Date.now();
+    return tsUrl(x, at);
+  }
+  return x.url;
+}
+function tsLive() {
+  var x = S.cur; if (!x) return;
+  S.ts = null; S.lp = null; S.tsPend = null; clearTimeout(S.tsT);
+  osd('Canlı yayına dönülüyor…', true); play(x, S.playList, S.playIdx, 0);
+}
+function noArc() { osd('Bu kanalda geri sarma yok: IPTV sağlayıcın bu kanalın arşivini tutmuyor.'); }
+function liveSeek(sec) {
+  var x = S.cur; if (!x || x.k !== 'live') return;
+  if (!x.arc || !x.xc) { noArc(); return; }
+  var max = x.arc * 86400000 - 120000;
+  if (S.tsPend == null) S.tsPend = srvNow() - watchAt();
+  S.tsPend = Math.max(0, Math.min(max, S.tsPend - sec * 1000));
+  var go = S.tsPend;
+  $('#osd-s').textContent = go < 60000 ? '⏩  Canlı yayın' : (sec < 0 ? '⏪  ' : '⏩  ') + 'Canlıdan ' + dkTxt(go) + ' geride';
+  $('#osd').classList.remove('off'); document.body.classList.add('osdon'); clearTimeout(osdTimer);
+  clearTimeout(S.tsT);
+  S.tsT = setTimeout(function () {
+    S.tsPend = null; if (S.cur !== x || S.view !== 'player') return;
+    if (go < 60000) { if (S.ts || S.lp) tsLive(); else osd('Zaten canlı yayındasın'); return; }
+    S.lp = null; S.ts = { x: x, at: srvNow() - go, t0: Date.now() };
+    osd('Arşivden açılıyor…', true); play(x, S.playList, S.playIdx, 0);
+  }, 900);
+}
+/* Yeşil tuş: canlıdaysa programı baştan izle, geri sarılmışsa canlıya dön */
+function liveGreen() {
+  var x = S.cur; if (!x || x.k !== 'live') return;
+  if ((S.ts && S.ts.x === x) || S.lp) { tsLive(); return; }
+  if (!x.arc || !x.xc) { noArc(); return; }
+  var e = S.epg && S.epg.now;
+  if (!e || !e.s) { osd('Programın başlangıç saati bilinmiyor. Sol ok ile geri sarabilirsin.'); return; }
+  var go = srvNow() - e.s * 1000;
+  if (go < 60000) { osd('Program yeni başladı'); return; }
+  go = Math.min(go, x.arc * 86400000 - 120000);
+  S.ts = { x: x, at: srvNow() - go, t0: Date.now() };
+  osd('“' + e.title + '” baştan açılıyor…', true); play(x, S.playList, S.playIdx, 0);
+}
 /* fare ile ilerleme çubuğuna tıklayınca oraya atla */
 function seekTo(e) {
   var bar = $('#osd .bar'), r = bar.getBoundingClientRect(), t = times(); if (!t.dur || r.width <= 0) return;
@@ -2324,6 +2405,7 @@ function epJump(d) {
   if (!next(d)) osd(d > 0 ? 'Bu son bölüm' : 'Bu ilk bölüm');
 }
 function epButtons() {
+  var lnv = $('#livenav'); if (lnv) { var lc = S.cur && S.cur.k === 'live' && S.cur.arc && S.cur.xc; lnv.classList.toggle('hide', !lc); if (lc) { var lv = $('#ln-g'); if (lv) lv.textContent = S.ts && S.ts.x === S.cur || S.lp ? 'Canlıya dön' : 'Programı baştan'; } }
   var b = $('#epnav'); if (!b) return;
   var ep = S.cur && S.cur.ep, L = S.playList || [], i = S.playIdx;
   b.classList.toggle('hide', !ep);
@@ -2335,6 +2417,10 @@ function epButtons() {
 function streamEnd(x) {
   if (S.cur !== x || S.view !== 'player') return;
   var t = times(), live = x.k === 'live', nearEnd = t.dur > 0 && t.pos >= t.dur - 150000;
+  if (live && S.ts && S.ts.x === x) {
+    if (srvNow() - watchAt() < 90000) { tsLive(); return; }
+    if (Date.now() - S.ts.t0 > 20000) S.endRetry = 0;
+  }
   if (live || !nearEnd) {
     S.endRetry = (S.endRetry || 0) + 1;
     if (S.endRetry <= 5) {
@@ -2391,6 +2477,7 @@ function next(d) {
   var x = S.playList[i]; play(x, S.playList, i, resumePos(x)); return true;
 }
 function stopPlay() {
+  S.ts = null; S.lp = null; S.tsPend = null; clearTimeout(S.tsT);
   pzClose(true); skipHide(); clearInterval(S.introA);
   var t = times(); if (S.cur && S.cur.k !== 'live' && t.dur) saveHist(t.pos, t.dur);
   clearInterval(tick); clearTimeout(S.rt);
@@ -2446,6 +2533,8 @@ function onKey(ev) {
     else if (k === KEY.BACK || k === KEY.ESC || k === 8 || k === KEY.STOP) back();
     else if (live && k >= 48 && k <= 57) numKey(String(k - 48));
     else if (live && k === KEY.OK) openCh();
+    else if (live && (k === KEY.L || k === KEY.R || k === KEY.RW || k === KEY.FF)) liveSeek(k === KEY.L ? -60 : k === KEY.R ? 60 : k === KEY.RW ? -600 : 600);
+    else if (live && (k === KEY.GREEN || k === 71)) liveGreen();
     else if (!live && k === KEY.D) openTracks();
     else if (k === KEY.OK && S.nextOn) goNextEp();
     else if (k === 84 || k === 406) trToggle();
@@ -2525,7 +2614,7 @@ function startWith(cfg) {
     return loadAll().then(openProfiles);
   });
 }
-var APP_VER = '3.1.0';
+var APP_VER = '3.2.0';
 function showVer() { var t = 'Kuz TV sürüm ' + APP_VER + (S.lastLoad ? '  •  Liste: ' + new Date(S.lastLoad).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : ''); ['#ver-p', '#ver-s'].forEach(function (q) { var e = $(q); if (e) e.textContent = t; }); }
 setInterval(showVer, 5000);
 /* TV uygulamayı arka planda uzun süre bekletip geri getirirse sayfayı tazele: yeni kurulan sürüm ve güncel liste gelsin */
@@ -2585,6 +2674,8 @@ function init() {
     if (S.view === 'player') {
       if (PZ.on && e.target.closest && e.target.closest('#pz')) { pzClick(e); return; }
       if (e.target.closest && e.target.closest('#skipbtn')) { skipDo(); return; }
+      var lb = e.target.closest && e.target.closest('#livenav button');
+      if (lb) { var la = lb.dataset.a; if (la === 'pp') togglePause(); else if (la === 'g') liveGreen(); else liveSeek(+la); return; }
       var eb = e.target.closest && e.target.closest('#ep-prev,#ep-next,#nextcard');
       if (eb) { epJump(eb.id === 'ep-prev' ? -1 : 1); return; }
       var pl = e.target.closest && e.target.closest('.pline');
@@ -3776,10 +3867,16 @@ function pzClick(e) {
   if (e.target.closest && e.target.closest('.pz-shade')) pzResume();
 }
 function togglePause() {
+  var lx = S.cur;
+  if (lx && lx.k === 'live' && lx.arc && lx.xc) {
+    if (S.lp) { var lp = S.lp; S.lp = null;
+      if (Date.now() - lp.wall > 4000) { S.ts = { x: lx, at: lp.at, t0: Date.now() }; play(lx, S.playList, S.playIdx, 0); return; } }
+    else { S.lp = { at: watchAt(), wall: Date.now() }; }
+  }
   try {
     var live = S.cur && S.cur.k === 'live';
-    if (AV) { if (AV.getState() === 'PLAYING') { AV.pause(); if (live) osd('⏸ Duraklatıldı', true); else pzOpen(); } else { AV.play(); pzClose(); osd(''); } }
-    else { if (html5.paused) { html5.play(); pzClose(); osd(''); } else { html5.pause(); if (live) osd('⏸ Duraklatıldı', true); else pzOpen(); } }
+    if (AV) { if (AV.getState() === 'PLAYING') { AV.pause(); if (live) osd(S.lp ? '⏸ Duraklatıldı  •  devam edince kaldığın yerden sürer' : '⏸ Duraklatıldı', true); else pzOpen(); } else { AV.play(); pzClose(); osd(''); } }
+    else { if (html5.paused) { html5.play(); pzClose(); osd(''); } else { html5.pause(); if (live) osd(S.lp ? '⏸ Duraklatıldı  •  devam edince kaldığın yerden sürer' : '⏸ Duraklatıldı', true); else pzOpen(); } }
   } catch (e) {}
 }
 document.addEventListener('keydown', function (ev) {
