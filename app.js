@@ -1347,7 +1347,7 @@ function buildRows(tab) { TOPSET = {};
     add('Favori kanalların', S.fav.filter(function (x) { return x.k === 'live'; }));
     var lg = liveGuide(); add('Ulusal kanallar', (lg.th.ulusal || []).slice(0, 40)); add('Spor kanalları', (lg.th.spor || []).slice(0, 40));
   } else if (tab.indexOf('live') === 0 && S.prof !== 'x18') { liveRows(tab, add); }
-  else if (tab === 'live') { add('Favori kanalların', S.fav.filter(function (x) { return x.k === 'live'; })); cats('live'); }
+  else if (tab === 'live') { add('Favori kanalların', S.fav.filter(function (x) { return x.k === 'live'; })); add('⏪ Geri sarılabilen kanallar', arcList(I.live)); cats('live'); }
   else if (tab === 'movie') { add('Öne çıkan 10 film', top10(I.movie), 'top'); add('Türkçe dublaj', dubList(I.movie, 'dub')); if (S.prof === 'main') add('Yeşilçam ve Türk filmleri • ücretsiz arşiv', YTL.filmTr, 'yt'); add('Türkçe altyazılı', dubList(I.movie, 'sub')); add('Yeni eklenenler', newest(I.movie)); add('En yüksek puanlılar', I.movie.filter(function (x) { return x.rating; }).sort(function (a, b) { return b.rating - a.rating; }).slice(0, 40)); cats('movie'); }
   else if (tab === 'series') { add('Öne çıkan 10 dizi', top10(I.series), 'top'); add('Türkçe dublaj', dubList(I.series, 'dub')); if (S.prof === 'main') add('Efsane Türk dizileri • tam bölüm arşiv', YTL.diziTr, 'yt'); add('Türkçe altyazılı', dubList(I.series, 'sub')); add('Yeni eklenenler', newest(I.series)); add('En yüksek puanlılar', I.series.filter(function (x) { return x.rating; }).sort(function (a, b) { return b.rating - a.rating; }).slice(0, 40)); cats('series'); }
   else if (tab === 'plat') {
@@ -1434,7 +1434,7 @@ function tileHtml(x, style, i) {
   if (style === 'top') return '<button class="tile top' + (x.logo ? '' : ' noimg') + '" data-i="' + i + '"><span class="num' + (i >= 9 ? ' n2' : '') + '">' + (i + 1) + '</span>' + (x.logo ? '<img alt="" ' + (i < EAGER ? 'src' : 'data-src') + '="' + esc(x.logo) + '" decoding="async" data-err="tile">' : '') + '<span class="tp">' + esc(x.name) + '</span>' + '<span class="nm">' + esc(x.name) + '</span></button>';
   var cls = 'tile' + (style === 'wide' ? ' wide' : style === 'cont' ? ' wide cont' : style === 'big' ? ' big' : '') + (x.logo ? '' : ' noimg');
   var pb = style === 'cont' && x.dur ? '<div class="pb"><i data-st="width:' + Math.round(100 * x.pos / x.dur) + '%"></i></div>' : '';
-  return '<button class="' + cls + '" data-i="' + i + '">' + img + (isFav(x) ? '<b class="fv">♥</b>' : '') + badgeOf(x) + '<span class="nm">' + esc(x.name) + '</span>' + pb + '</button>';
+  return '<button class="' + cls + '" data-i="' + i + '">' + img + (isFav(x) ? '<b class="fv">♥</b>' : '') + (x.k === 'live' && x.arc && x.xc ? '<b class="arcb">⏪</b>' : '') + badgeOf(x) + '<span class="nm">' + esc(x.name) + '</span>' + pb + '</button>';
 }
 function rowHtml(r, ri) {
   var shown = r.items.slice(0, PER_ROW);
@@ -2059,7 +2059,7 @@ function play(x, list, idx, startMs) {
       AV.setDisplayRect(0, 0, 1920, 1080);
       try { AV.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX'); } catch (e) {}
       try { AV.setStreamingProperty('ADAPTIVE_INFO', 'STARTBITRATE=HIGHEST'); } catch (e) {}
-      try { AV.setBufferingParam('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', x.k === 'live' ? 3 : 4);
+      try { AV.setBufferingParam('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', x.k === 'live' ? 6 : 4);
         AV.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', 5); } catch (e) {}
       AV.setListener({
         onbufferingstart: function () { osd('Yükleniyor…', true); },
@@ -2086,7 +2086,7 @@ function play(x, list, idx, startMs) {
     stopHp();
     var u = srcUrl(x), isHls = /\.m3u8(\?|$)/i.test(u), isTs = !isHls && (/\.ts(\?|$)/i.test(u) || x.k === 'live');
     if (isTs && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-      var mp = mpegts.createPlayer({ type: 'mpegts', isLive: x.k === 'live', url: u }, { enableWorker: true, liveBufferLatencyChasing: x.k === 'live', lazyLoad: false });
+      var mp = mpegts.createPlayer({ type: 'mpegts', isLive: x.k === 'live', url: u }, { enableWorker: true, enableStashBuffer: true, stashInitialSize: 1024 * 1024, liveBufferLatencyChasing: false, liveSync: false, lazyLoad: false, autoCleanupSourceBuffer: true });
       mp.attachMediaElement(html5); mp.load();
       mp.on(mpegts.Events.ERROR, function () { failPlay(x); });
       S.hp = { destroy: function () { try { mp.pause(); mp.unload(); mp.detachMediaElement(); mp.destroy(); } catch (e) {} } };
@@ -2320,7 +2320,11 @@ function tsLive() {
   S.ts = null; S.lp = null; S.tsPend = null; clearTimeout(S.tsT);
   osd('Canlı yayına dönülüyor…', true); play(x, S.playList, S.playIdx, 0);
 }
-function noArc() { osd('Bu kanalda geri sarma yok: IPTV sağlayıcın bu kanalın arşivini tutmuyor.'); }
+function arcList(l) { return (l || []).filter(function (y) { return y.k === 'live' && y.arc && y.xc; }); }
+function noArc() {
+  var n = arcList((S.full || S).items.live).length;
+  osd(n ? 'Bu kanalda geri sarma yok. Geri sarılabilen ' + n + ' kanal var: Canlı TV › “⏪ Geri sarılabilen kanallar”.' : 'IPTV sağlayıcın hiçbir kanal için arşiv tutmuyor, bu yüzden geri sarma yapılamıyor.');
+}
 function liveSeek(sec) {
   var x = S.cur; if (!x || x.k !== 'live') return;
   if (!x.arc || !x.xc) { noArc(); return; }
@@ -2614,7 +2618,7 @@ function startWith(cfg) {
     return loadAll().then(openProfiles);
   });
 }
-var APP_VER = '3.2.0';
+var APP_VER = '3.2.1';
 function showVer() { var t = 'Kuz TV sürüm ' + APP_VER + (S.lastLoad ? '  •  Liste: ' + new Date(S.lastLoad).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : ''); ['#ver-p', '#ver-s'].forEach(function (q) { var e = $(q); if (e) e.textContent = t; }); }
 setInterval(showVer, 5000);
 /* TV uygulamayı arka planda uzun süre bekletip geri getirirse sayfayı tazele: yeni kurulan sürüm ve güncel liste gelsin */
