@@ -1779,6 +1779,15 @@ function foldT(t) {
   return String(t || '').toLocaleLowerCase('tr').replace(/[çÇ]/g, 'c').replace(/ğ/g, 'g').replace(/[ıİi̇]/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
     .replace(/[âàáä]/g, 'a').replace(/[êéèë]/g, 'e').replace(/[îíì]/g, 'i').replace(/[ôóò]/g, 'o').replace(/[ûúù]/g, 'u').replace(/[^a-z0-9]+/g, ' ').trim();
 }
+/* yazım hatası payı: iki kelime en fazla "lim" harf farklıysa true */
+function levLim(a, b, lim) {
+  if (a === b) return true; var n = a.length, m = b.length; if (Math.abs(n - m) > lim) return false;
+  var prev = [], cur = [], i, j; for (j = 0; j <= m; j++) prev[j] = j;
+  for (i = 1; i <= n; i++) { cur = [i]; var best = i;
+    for (j = 1; j <= m; j++) { var c = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); cur[j] = c; if (c < best) best = c; }
+    if (best > lim) return false; prev = cur; }
+  return prev[m] <= lim;
+}
 function srchAll() { return G.scope ? G.scope.series.concat(G.scope.movie, G.scope.live || []) : S.items.movie.concat(S.items.series, S.items.live); }
 function srchInfo(t) { var e = $('#gcount'); if (e) { e.textContent = t || ''; e.classList.toggle('hide', !t); } }
 function srchSuggest() {
@@ -1799,7 +1808,19 @@ function doSearch() {
     else if (qj.length >= 4 && n.replace(/ /g, '').indexOf(qj) >= 0) sc = 0.4;
     if (sc >= 0) hits.push([sc, x]);
   }
+  var fuzzy = false;
+  if (!hits.length && q.replace(/ /g, '').length >= 4) {
+    var seen = {}; hits.forEach(function (h) { seen[h[1].id] = 1; });
+    var qw = words.filter(function (w) { return w.length >= 3; });
+    for (var j = 0; j < all.length && hits.length < 300; j++) {
+      var y = all[j]; if (seen[y.id]) continue;
+      var yw = y._fw || (y._fw = (y._f || (y._f = foldT(y.name))).split(' '));
+      var ok = qw.length && qw.every(function (w) { var lim = w.length >= 7 ? 2 : 1; return yw.some(function (v) { return Math.abs(v.length - w.length) <= lim && levLim(w, v, lim) || (v.length > w.length && levLim(w, v.slice(0, w.length), lim)); }); });
+      if (ok) { hits.push([0.1, y]); fuzzy = true; }
+    }
+  }
   hits.sort(function (a, b) { return b[0] - a[0] || (b[1].added || 0) - (a[1].added || 0); });
+  if (fuzzy && hits.every(function (h) { return h[0] <= 0.1; })) { srchInfo('Tam eşleşme yok • yakın sonuçlar (' + hits.length + ')'); setGrid(hits.slice(0, 300).map(function (h) { return h[1]; }), true); return; }
   srchInfo(hits.length ? hits.length + (hits.length > 300 ? '+' : '') + ' sonuç' + (G.scope ? ' • ' + G.scope.name + ' içinde' : '') : '');
   setGrid(hits.slice(0, 300).map(function (h) { return h[1]; }), true);
 }
@@ -2022,8 +2043,10 @@ function failPlay(x, why) {
 }
 function play(x, list, idx, startMs) {
   if (PV.on || PV.t) prevStop();
+  stallClear();
   if (x !== S.cur) {
-    S.ts = null; S.lp = null; S.tsPend = null;
+    if (S.cur && S.cur.k === 'live' && x.k === 'live') S.prevCh = { x: S.cur, l: S.playList, i: S.playIdx };
+    S.ts = null; S.lp = null; S.tsPend = null; S.stallN = 0;
     SUBST.t = '';
     S.endRetry = 0; S.lastPos = startMs || 0; S.lastX = x;
     var pt = S.view === 'browse' || S.stack.some(function (s) { return s.v === 'browse'; }) ? B.tab : '';
@@ -2062,8 +2085,8 @@ function play(x, list, idx, startMs) {
       try { AV.setBufferingParam('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', x.k === 'live' ? 6 : 4);
         AV.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', 5); } catch (e) {}
       AV.setListener({
-        onbufferingstart: function () { osd('Yükleniyor…', true); },
-        onbufferingcomplete: function () { osd(''); },
+        onbufferingstart: function () { osd('Yükleniyor…', true); stallArm(x); },
+        onbufferingcomplete: function () { stallClear(); osd(''); },
         onstreamcompleted: function () { streamEnd(x); },
         onerror: function (t) { failPlay(x, t); },
         onsubtitlechange: function (duration, text) {
@@ -2095,6 +2118,8 @@ function play(x, list, idx, startMs) {
       hl.on(Hls.Events.ERROR, function (ev, d) { if (d && d.fatal) failPlay(x); });
       S.hp = hl;
     } else html5.src = u;
+    html5.onwaiting = function () { stallArm(x); };
+    html5.onplaying = function () { stallClear(); };
     html5.onloadedmetadata = function () { if (startMs) html5.currentTime = startMs / 1000; if (x.ep) introAuto(x, startMs); };
     html5.onended = function () { streamEnd(x); };
     html5.onerror = function () { failPlay(x); };
@@ -2103,7 +2128,7 @@ function play(x, list, idx, startMs) {
   clearInterval(tick);
   $('#nextcard').classList.add('hide'); S.nextOn = false;
   tick = setInterval(function () {
-    var t = times(); S.tc = (S.tc || 0) + 1; if (t.pos > 0) { if (S.endRetry && t.pos > (S.retryPos || 0) + 120000) S.endRetry = 0; if (t.pos > (S.lastPos || 0) || x !== S.lastX) { S.lastPos = t.pos; S.lastX = x; } } if ((t.dur || x.k === 'live') && S.tc % 5 === 0) saveHist(t.pos, t.dur); updBar();
+    var t = times(); S.tc = (S.tc || 0) + 1; if (!S.stallT && S.tc % 120 === 0) S.stallN = 0; if (t.pos > 0) { if (S.endRetry && t.pos > (S.retryPos || 0) + 120000) S.endRetry = 0; if (t.pos > (S.lastPos || 0) || x !== S.lastX) { S.lastPos = t.pos; S.lastX = x; } } if ((t.dur || x.k === 'live') && S.tc % 5 === 0) saveHist(t.pos, t.dur); updBar();
     var nn = x.ep && !S.nextCancel && t.dur > 600000 ? nextEpOf(x) : null, left = t.dur - t.pos;
     /* jenerik: son 60 sn'de kart çıkar, 15 sn geri sayım sonunda sıradaki bölüm başlar */
     if (nn && left < 60000 && left > 0) {
@@ -2148,7 +2173,7 @@ function osd(s, stay) {
   $('#osd-t').textContent = (x.k === 'live' ? (S.playIdx + 1) + '   ' : '') + (x.ep && x.sname ? x.sname + ' — ' + x.name : x.name || '');
   var extra = x.k === 'live'
     ? (S.ts && S.ts.x === x ? 'Sol/Sağ: 1 dk geri/ileri   •   ⏪/⏩: 10 dk   •   Yeşil: canlıya dön'
-      : (x.arc && x.xc ? 'Sol ok: geri sar   •   Yeşil: programı baştan   •   ' : '') + (S.epg ? 'Şimdi: ' + S.epg.now.title + (S.epg.next ? '   •   Sonra: ' + S.epg.next.title + ' (' + hm(S.epg.next.s) + ')' : '') : 'OK: kanal listesi   •   Yukarı/Aşağı veya numara: kanal değiştir'))
+      : (x.arc && x.xc ? 'Sol ok: geri sar   •   Yeşil: programı baştan   •   ' : '') + (S.epg ? 'Şimdi: ' + S.epg.now.title + (S.epg.next ? '   •   Sonra: ' + S.epg.next.title + ' (' + hm(S.epg.next.s) + ')' : '') : 'OK: kanal listesi   •   Yukarı/Aşağı veya numara: kanal değiştir   •   0: önceki kanal'))
     : (x.ep ? 'Sağ/Sol: sar   •   P+ / N: sonraki bölüm   •   P− / P: önceki bölüm   •   Aşağı: ses ve altyazı' : 'Aşağı: ses ve altyazı   •   Sağ/Sol: ileri/geri sar');
   $('#osd-s').textContent = s || extra;
   updBar(); epButtons();
@@ -2240,7 +2265,7 @@ function renderCh() {
   for (var i = st; i < Math.min(n, st + 11); i++) {
     var x = L[i];
     h += '<div class="ch' + (i === sel ? ' focus' : '') + (i === S.playIdx ? ' cur' : '') + '"><span class="no">' + (i + 1) + '</span>' +
-      (x.logo ? '<img src="' + esc(x.logo) + '" data-err="hide">' : '<i class="noimg"></i>') + '<span class="cn">' + esc(x.k === 'live' ? lvClean(x.name) : x.name) + '</span></div>';
+      (x.logo ? '<img src="' + esc(x.logo) + '" data-err="hide">' : '<i class="noimg"></i>') + '<span class="cn">' + esc(x.k === 'live' ? lvClean(x.name) : x.name) + '</span>' + (x.arc && x.xc ? '<b class="charc">⏪</b>' : '') + '</div>';
   }
   $('#ch-items').innerHTML = h;
   var fx = L[sel], fe = document.querySelector('#ch-items .ch.focus');
@@ -2271,6 +2296,7 @@ function numKey(d) {
   clearTimeout(numT);
   numT = setTimeout(function () {
     var n = parseInt(S.numBuf, 10); S.numBuf = ''; el.classList.add('hide');
+    if (n === 0) { prevChannel(); return; }
     if (n >= 1 && n <= S.playList.length) play(S.playList[n - 1], S.playList, n - 1, 0);
     else toast('Bu listede ' + S.playList.length + ' kanal var');
   }, 1400);
@@ -2280,6 +2306,22 @@ function togglePause() {
     if (AV) { if (AV.getState() === 'PLAYING') { AV.pause(); osd('⏸ Duraklatıldı', true); } else { AV.play(); osd(''); } }
     else { if (html5.paused) { html5.play(); osd(''); } else { html5.pause(); osd('⏸ Duraklatıldı', true); } }
   } catch (e) {}
+}
+
+/* ---------- takılma koruması: yayın uzun süre beklerse kendiliğinden yeniden bağlan ---------- */
+function stallClear() { clearTimeout(S.stallT); S.stallT = null; }
+function stallArm(x) {
+  if (S.stallT) return;
+  S.stallT = setTimeout(function () {
+    S.stallT = null;
+    if (S.cur !== x || S.view !== 'player' || S.lp || PZ.on) return;
+    try { if (AV ? AV.getState() === 'PAUSED' : html5.paused && html5.readyState > 2) return; } catch (e) {}
+    S.stallN = (S.stallN || 0) + 1;
+    if (S.stallN > 4) { osd('Yayın sürekli takılıyor: internet bağlantını ya da başka kanalı dene.', true); return; }
+    var t = times();
+    osd('Yayın takıldı, yeniden bağlanılıyor…', true);
+    play(x, S.playList, S.playIdx, x.k === 'live' ? 0 : Math.max(0, (t.pos || S.lastPos || 0) - 3000));
+  }, x.k === 'live' ? 12000 : 20000);
 }
 /* ---------- CANLI GERİ SARMA (IPTV sağlayıcının arşivi / catch-up) ----------
    Arşivi olan kanallarda canlı yayın geri sarılır, duraklatılır, program baştan izlenir.
@@ -2409,7 +2451,7 @@ function epJump(d) {
   if (!next(d)) osd(d > 0 ? 'Bu son bölüm' : 'Bu ilk bölüm');
 }
 function epButtons() {
-  var lnv = $('#livenav'); if (lnv) { var lc = S.cur && S.cur.k === 'live' && S.cur.arc && S.cur.xc; lnv.classList.toggle('hide', !lc); if (lc) { var lv = $('#ln-g'); if (lv) lv.textContent = S.ts && S.ts.x === S.cur || S.lp ? 'Canlıya dön' : 'Programı baştan'; } }
+  var lnv = $('#livenav'); if (lnv) { var lv0 = S.cur && S.cur.k === 'live', lc = lv0 && S.cur.arc && S.cur.xc; lnv.classList.toggle('hide', !lv0); lnv.classList.toggle('noarc', !lc); var pb = $('#ln-prev'); if (pb) pb.disabled = !S.prevCh; if (lc) { var lv = $('#ln-g'); if (lv) lv.textContent = S.ts && S.ts.x === S.cur || S.lp ? 'Canlıya dön' : 'Programı baştan'; } }
   var b = $('#epnav'); if (!b) return;
   var ep = S.cur && S.cur.ep, L = S.playList || [], i = S.playIdx;
   b.classList.toggle('hide', !ep);
@@ -2480,8 +2522,12 @@ function next(d) {
   if (i < 0 || i >= S.playList.length) return false;
   var x = S.playList[i]; play(x, S.playList, i, resumePos(x)); return true;
 }
+function prevChannel() {
+  var p = S.prevCh; if (!p || !p.x) { osd('Önceki kanal yok'); return; }
+  toast('↺ ' + lvClean(p.x.name)); play(p.x, p.l, p.i, 0);
+}
 function stopPlay() {
-  S.ts = null; S.lp = null; S.tsPend = null; clearTimeout(S.tsT);
+  S.ts = null; S.lp = null; S.tsPend = null; clearTimeout(S.tsT); stallClear();
   pzClose(true); skipHide(); clearInterval(S.introA);
   var t = times(); if (S.cur && S.cur.k !== 'live' && t.dur) saveHist(t.pos, t.dur);
   clearInterval(tick); clearTimeout(S.rt);
@@ -2539,6 +2585,7 @@ function onKey(ev) {
     else if (live && k === KEY.OK) openCh();
     else if (live && (k === KEY.L || k === KEY.R || k === KEY.RW || k === KEY.FF)) liveSeek(k === KEY.L ? -60 : k === KEY.R ? 60 : k === KEY.RW ? -600 : 600);
     else if (live && (k === KEY.GREEN || k === 71)) liveGreen();
+    else if (live && (k === 10190 || k === 66)) prevChannel();
     else if (!live && k === KEY.D) openTracks();
     else if (k === KEY.OK && S.nextOn) goNextEp();
     else if (k === 84 || k === 406) trToggle();
@@ -2618,7 +2665,7 @@ function startWith(cfg) {
     return loadAll().then(openProfiles);
   });
 }
-var APP_VER = '3.2.1';
+var APP_VER = '3.3.0';
 function showVer() { var t = 'Kuz TV sürüm ' + APP_VER + (S.lastLoad ? '  •  Liste: ' + new Date(S.lastLoad).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : ''); ['#ver-p', '#ver-s'].forEach(function (q) { var e = $(q); if (e) e.textContent = t; }); }
 setInterval(showVer, 5000);
 /* TV uygulamayı arka planda uzun süre bekletip geri getirirse sayfayı tazele: yeni kurulan sürüm ve güncel liste gelsin */
@@ -2670,8 +2717,8 @@ function mouseSetup() {
 function init() {
   showVer(); mouseSetup();
   document.addEventListener('wheel', onWheel, { passive: false });
-  setTimeout(function () { $('#splash').classList.add('out'); setTimeout(function () { $('#splash').classList.add('hide'); }, 750); }, 2100);
-  ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'MediaFastForward', 'MediaRewind', 'ColorF0Red', 'ColorF1Green', 'ChannelUp', 'ChannelDown', 'ColorF2Yellow', 'ColorF3Blue', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+  setTimeout(function () { $('#splash').classList.add('out'); setTimeout(function () { $('#splash').classList.add('hide'); }, 600); }, 1100);
+  ['PreviousChannel', 'MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'MediaFastForward', 'MediaRewind', 'ColorF0Red', 'ColorF1Green', 'ChannelUp', 'ChannelDown', 'ColorF2Yellow', 'ColorF3Blue', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
     .forEach(function (n) { try { tizen.tvinputdevice.registerKey(n); } catch (e) {} });
   document.addEventListener('keydown', onKey);
   document.addEventListener('click', function (e) {
@@ -2679,7 +2726,7 @@ function init() {
       if (PZ.on && e.target.closest && e.target.closest('#pz')) { pzClick(e); return; }
       if (e.target.closest && e.target.closest('#skipbtn')) { skipDo(); return; }
       var lb = e.target.closest && e.target.closest('#livenav button');
-      if (lb) { var la = lb.dataset.a; if (la === 'pp') togglePause(); else if (la === 'g') liveGreen(); else liveSeek(+la); return; }
+      if (lb) { var la = lb.dataset.a; if (la === 'pp') togglePause(); else if (la === 'g') liveGreen(); else if (la === 'prev') prevChannel(); else liveSeek(+la); return; }
       var eb = e.target.closest && e.target.closest('#ep-prev,#ep-next,#nextcard');
       if (eb) { epJump(eb.id === 'ep-prev' ? -1 : 1); return; }
       var pl = e.target.closest && e.target.closest('.pline');

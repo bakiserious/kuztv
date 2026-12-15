@@ -1087,3 +1087,6 @@ body.mouse #livenav:not(.hide),.touch #livenav:not(.hide){display:flex}
 #livenav button:hover{background:#e50914;border-color:#e50914}
 .touch #livenav{right:20px;left:20px;justify-content:center;flex-wrap:wrap}
 .tile .arcb{position:absolute;top:8px;left:10px;color:#fff;font-size:24px;background:rgba(229,9,20,.9);border-radius:6px;padding:0 6px;line-height:32px}
+#livenav.noarc button.arc{display:none}
+#livenav button:disabled{opacity:.35}
+#chlist .ch .charc{margin-left:auto;padding:0 8px;border-radius:6px;background:rgba(229,9,20,.9);font-size:22px;color:#fff}
