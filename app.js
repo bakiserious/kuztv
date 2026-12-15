@@ -3845,7 +3845,7 @@ setInterval(function () { if (S.view !== 'player') updCheck(false); }, 6 * 36000
 /* ---------- 2) CİHAZLAR ARASI SENKRON ----------
    Kaldığın yer, Listem ve puanlar aynı IPTV hesabını kullanan bütün cihazlarda ortak.
    Kayıtta IPTV adresi, kullanıcı adı ve şifre YOK: bölüm adreslerinde {S}/{U}/{P} yer tutucusu var. */
-var SYNC = { api: store('sync_api') || 'https://api.github.com/repos/', repo: (window.KUZ_SECRETS || {}).syncRepo || '', tok: (window.KUZ_SECRETS || {}).syncTok || '', id: null, dirty: 0, t: null, busy: false, last: 0, rev: 0 };
+var SYNC = { api: store('sync_api') || 'https://api.github.com/repos/', repo: (window.KUZ_SECRETS || {}).syncRepo || '', tok: (window.KUZ_SECRETS || {}).syncTok || (function () { try { return JSON.parse(localStorage.getItem('ktv_synctok') || '""'); } catch (e) { return ''; } })(), id: null, dirty: 0, t: null, busy: false, last: 0, rev: 0 };
 function hstr(s) { var h1 = 0x811c9dc5, h2 = 5381; s = String(s); for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = ((h2 << 5) + h2 + c) >>> 0; } return ('0000000' + h1.toString(16)).slice(-8) + ('0000000' + h2.toString(16)).slice(-8); }
 function syncAcc() { return S.cfg ? hstr('kuztv|' + S.cfg.key) : ''; }
 function syncKey(k) { return S.cfg && k.slice(-S.cfg.key.length) === S.cfg.key ? k.slice(0, -S.cfg.key.length) : null; }
@@ -4105,5 +4105,7 @@ setInterval(function () { if (S.view === 'guide') guideRender(); }, 60000);
 /* ayarlar: güncelleme ve senkron düğmeleri */
 (function () {
   var u = $('#s-upd'); if (u) u.onclick = function () { msg('#set-msg', 'Güncelleme aranıyor…'); updCheck(true); };
+  var tk = $('#s-synctok'), ts = $('#s-synctoksave');
+  if (tk && ts) { tk.value = store('synctok') ? '••••••••••••' : ''; ts.onclick = function () { var v = tk.value.trim(); if (/^github_pat_|^ghp_/.test(v)) { store('synctok', v); SYNC.tok = v; tk.value = '••••••••••••'; msg('#set-msg', 'Senkron anahtarı kaydedildi, eşitleniyor…'); syncNow().then(function () { msg('#set-msg', SYNC.ok ? 'Bu cihaz eşitlendi.' : 'Anahtar kaydedildi ama GitHub\'a ulaşılamadı.'); }); } else msg('#set-msg', 'Anahtar github_pat_ ile başlamalı.'); }; }
   var s = $('#s-sync'); if (s) s.onclick = function () { msg('#set-msg', 'Eşitleniyor…'); syncNow().then(function () { msg('#set-msg', SYNC.ok ? 'Bu cihaz eşitlendi: kaldığın yer, Listem ve puanlar diğer cihazlarla aynı.' : 'Senkron sunucusuna ulaşılamadı, sonra tekrar denenecek.'); }); };
 })();
