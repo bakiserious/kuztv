@@ -1106,3 +1106,12 @@ html.port #hero,html.port .himg,html.port #hero-fade{height:640px}
 html.port #rows-vp{top:640px;height:calc(var(--vh) - 640px)}
 html.port #hero-t{font-size:56px}
 html.port #hero-p{font-size:26px;max-height:76px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+/* telefon (dikey): "Öne çıkan 10" kartları büyük — Netflix mobil gibi */
+html.port .tile.top{width:500px;height:490px}
+html.port .tile.top .num{font-size:380px;left:-8px;bottom:-30px;letter-spacing:-30px;-webkit-text-stroke-width:7px}
+html.port .tile.top .num.n2{font-size:320px;letter-spacing:-52px;left:-20px}
+html.port .tile.top img{margin-left:180px;width:320px;height:480px;border-radius:10px;object-fit:cover}
+html.port .tile.top .tp{left:180px;width:320px;height:480px;border-radius:10px}
+html.port .tile.top .tp{font-size:32px}
+html.port .brow:has(.tile.top){padding-bottom:40px}
