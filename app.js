@@ -256,6 +256,10 @@ function liveGuide() {
     var y = {}; for (var p in b) if (b.hasOwnProperty(p)) y[p] = b[p];
     y.name = lvClean(b.name); y.alts = v.slice(1).map(function (z) { return z.url; }); y.nv = v.length;
     var L = g.split('|')[0], k = g.slice(L.length + 1);
+    /* kopyalardan birinde arşiv varsa geri sarma o kopyadan yapılır; yayın akışı için tüm kopyaların numaraları */
+    if (!y.arc) for (var vi = 0; vi < v.length; vi++) if (v[vi].arc && v[vi].xc) { y.arc = v[vi].arc; y.xc = v[vi].xc; break; }
+    y.eids = v.map(function (z) { return String(z.id || '').slice(1); }).filter(function (z) { return /^\d+$/.test(z); });
+    if (L === 'tr' || L === 'xx') { var lgo = logoFor(k); if (lgo) { if (y.logo) LOGO_FB[lgo] = y.logo; y.logo = lgo; } }
     if (L === 'tr' || L === 'xx') { var t = lvTheme(b, k); y.th = t; (th[t] = th[t] || []).push(y); }
     else (langs[L] = langs[L] || []).push(y);
   });
@@ -282,7 +286,8 @@ function liveRows(tab, add) {
   var favs = S.fav.filter(function (x) { return x.k === 'live'; }), hist = S.hist.filter(function (h) { return h.k === 'live'; }).slice(0, 20);
   if (!sub) {
     add('Favori kanalların', favs);
-    add('Son izlediklerin', hist);
+    add('Son izlediklerin', hist.map(function (h) { var hl = itemLang(h), f = (hl === 'tr' || hl === 'xx') && logoFor(lvKey(h.name || '')); return f ? Object.assign({}, h, { logo: f }) : h; }));
+    add('⏪ Geri sarılabilen kanallar', arcList(g.all));
     LV_TH.forEach(function (t) { add(t[1], g.th[t[0]]); });
     Object.keys(g.langs).forEach(function (L) { add(langName(L) + ' kanallar', g.langs[L]); });
   } else if (sub === 'cats') {
@@ -1395,8 +1400,16 @@ function applySt(root) {
   var L = root.querySelectorAll('[data-st]'); for (var i = 0; i < L.length; i++) { L[i].style.cssText += ';' + L[i].getAttribute('data-st'); L[i].removeAttribute('data-st'); }
 }
 try { new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var n = ms[i].addedNodes; for (var j = 0; j < n.length; j++) if (n[j].nodeType === 1) applySt(n[j]); } }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
+/* ---------- orijinal kanal logoları (Kuz TV sunucusunda, Türk kanalları) ---------- */
+var LOGOS = {"24":"24","360":"360","4eylul":"4eylul","ahaber":"ahaber","anews":"anews","apara":"apara","aspor":"aspor","a2":"a2","adatv":"adatv","agrotv":"agrotv","akittv":"akittv","aksutv":"aksutv","altastv":"altastv","anadoludernek":"anadoludernek","atvavrupa":"atvavrupa","atv":"atv","baharturk":"baharturk","bbnturk":"bbnturk","beinboxoffice1":"beinboxoffice1","beinboxoffice2":"beinboxoffice2","beinboxoffice3":"beinboxoffice3","beinsportshaber":"beinsportshaber","benguturk":"benguturk","berattv":"berattv","beyaztv":"beyaztv","beykenttv":"beykenttv","bizimevtv":"bizimevtv","bloomberght":"bloomberght","brt1":"brt1","brt2":"brt2","brt3":"brt3","brtv":"brtv","bursasportv":"bursasportv","caytv":"caytv","cemtv":"cemtv","ciftcitv":"ciftcitv","cnbce":"cnbce","cnnturk":"cnnturk","cocuksmart":"cocuksmart","disneychannel":"disneychannel","diyanettv":"diyanettv","diyartv":"diyartv","dizismartmax":"dizismartmax","dizismartpremium":"dizismartpremium","dosttv":"dosttv","dreamturk":"dreamturk","drtdenizli":"drtdenizli","ebatvilkokul":"ebatvilkokul","ebatvlise":"ebatvlise","ebatvortaokul":"ebatvortaokul","edessatv":"edessatv","egetv":"egetv","ekintvturk":"ekintvturk","ekoturk":"ekoturk","estv":"estv","eurod":"eurod","eurostar":"eurostar","fashiononetv":"fashiononetv","fenerbahcetv":"fenerbahcetv","filmbox":"filmbox","flashtv":"flashtv","fmtv":"fmtv","foxcrime":"foxcrime","fox":"now","fx":"fx","galatasaraytv":"galatasaraytv","gaziantepolaytv":"gaziantepolaytv","guneydogutv":"guneydogutv","haberglobal":"haberglobal","haberturk":"haberturk","halktv":"halktv","hrtakdeniz":"hrtakdeniz","hthayat":"hthayat","kadirga":"kadirga","kanal15":"kanal15","kanal16":"kanal16","kanal23":"kanal23","kanal26":"kanal26","kanal33":"kanal33","kanal42":"kanal42","kanal58":"kanal58","kanal7avrupa":"kanal7avrupa","kanal7":"kanal7","kanalavrupa":"kanalavrupa","kanalb":"kanalb","kanald":"kanald","kanalege":"kanalege","kanalfirat":"kanalfirat","kanalsim":"kanalsim","kanalt":"kanalt","kanalurfa":"kanalurfa","kanalv":"kanalv","kanalz":"kanalz","kanal3":"kanal3","kardelentv":"kardelentv","kentturk":"kentturk","kocaelitv":"kocaelitv","kontv":"kontv","koytv":"koytv","kozatv":"kozatv","kralpop":"kralpop","kraltv":"kraltv","krt":"krt","lalegultv":"lalegultv","linetv":"linetv","manisatv":"manisatv","mavikaradeniz":"mavikaradeniz","mercantv":"mercantv","milyontv":"milyontv","minikacocuk":"minikacocuk","minikago":"minikago","moviesmartaction":"moviesmartaction","moviesmartclassic":"moviesmartclassic","moviesmartfamily":"moviesmartfamily","moviesmartfest":"moviesmartfest","moviesmartgold":"moviesmartgold","moviesmartplatin":"moviesmartplatin","moviesmartplatin2":"moviesmartplatin2","moviesmartpremium":"moviesmartpremium","moviesmartpremium2":"moviesmartpremium2","moviesmartturk":"moviesmartturk","now":"now","nr1ask":"nr1ask","nr1damar":"nr1damar","nr1dance":"nr1dance","nr1":"nr1","nr1turk":"nr1turk","ntv":"ntv","on4tv":"on4tv","pamukkaletv":"pamukkaletv","planetcocuk":"planetcocuk","planetpembe":"planetpembe","planetsinema":"planetsinema","planetturk":"planetturk","planettv":"planettv","powertv":"powertv","powerturk":"powerturk","rehbertv":"rehbertv","rumelitv":"rumelitv","ssport2":"ssport2","ssportplus":"ssportplus","ssport":"ssport","sat7turk":"sat7turk","semerkandtv":"semerkandtv","showmax":"showmax","show":"show","showturk":"showturk","sinema1001":"sinema1001","sinema1002":"sinema1002","sinemaaile":"sinemaaile","sinemaaile2":"sinemaaile2","sinemaaksiyon":"sinemaaksiyon","sinemaaksiyon2":"sinemaaksiyon2","sinemakomedi":"sinemakomedi","sinemakomedi2":"sinemakomedi2","sinematv":"sinematv","sinematv2":"sinematv2","sinemayerli":"sinemayerli","sinemayerli2":"sinemayerli2","sportstv":"sportstv","startv":"startv","stingrayambiance4k":"stingrayambiance4k","stingrayambiance":"stingrayambiance","tarimturk":"tarimturk","tarimtv":"tarimtv","tatlisestv":"tatlisestv","taytv":"taytv","tbmmtv":"tbmmtv","tekrumeli":"tekrumeli","tele1":"tele1","tempotv":"tempotv","teve2":"teve2","tgrtbelgesel":"tgrtbelgesel","tgrteu":"tgrteu","tgrthaber":"tgrthaber","tivi6":"tivi6","tjktv":"tjktv","tmb":"tmb","topraktv":"topraktv","tr35":"tr35","trt1":"trt1","trt2":"trt2","trt3spor":"trt3spor","trt3":"trt3","trt4k":"trt4k","trtarabi":"trtarabi","trtavaz":"trtavaz","trtbelgesel":"trtbelgesel","trtcocuk":"trtcocuk","trtgenc":"trtgenc","trthaber":"trthaber","trtkurdi":"trtkurdi","trtmuzik":"trtmuzik","trtspor2":"trtspor2","trtspor":"trtspor","trtsporyildiz":"trtsporyildiz","trtturk":"trtturk","trtworld":"trtworld","turkhaber":"turkhaber","tv35":"tv35","tvden":"tvden","tvkayseri":"tvkayseri","tv1":"tv1","tv100":"tv100","tv2":"tv2","tv264":"tv264","tv4":"tv4","tv5":"tv5","tv52":"tv52","tv8int":"tv8int","tv8":"tv8","tv85":"tv85","tvnet":"tvnet","ucankus":"ucankus","ulketv":"ulketv","ulusaltv":"ulusaltv","uzayhaber":"uzayhaber","uzaytv":"uzaytv","vatantv":"vatantv","vavtv":"vavtv","vizyon58":"vizyon58","vizyonturk":"vizyonturk","yaban":"yaban","yildizentv":"yildizentv","yoltv":"yoltv","zaroktv":"zaroktv","beingurmehd":"beingurmehd","beingurme":"beingurmehd","beinhandehd":"beinhandehd","beinhande":"beinhandehd","beinhd":"beinhd","bein":"beinhd","beinizhd":"beinizhd","beiniz":"beinizhd","beinmoviesaction2hd":"beinmoviesaction2hd","beinmoviesaction2":"beinmoviesaction2hd","beinmoviesactionhd":"beinmoviesactionhd","beinmoviesaction":"beinmoviesactionhd","beinmoviesfamilyhd":"beinmoviesfamilyhd","beinmoviesfamily":"beinmoviesfamilyhd","beinmoviespremiere2hd":"beinmoviespremiere2hd","beinmoviespremiere2":"beinmoviespremiere2hd","beinmoviespremierehd":"beinmoviespremierehd","beinmoviespremiere":"beinmoviespremierehd","beinmoviesstarshd":"beinmoviesstarshd","beinmoviesstars":"beinmoviesstarshd","beinmoviesturkhd":"beinmoviesturkhd","beinmoviesturk":"beinmoviesturkhd","beinseriescomedyhd":"beinseriescomedyhd","beinseriescomedy":"beinseriescomedyhd","beinseriesdramahd":"beinseriesdramahd","beinseriesdrama":"beinseriesdramahd","beinseriesscifihd":"beinseriesscifihd","beinseriesscifi":"beinseriesscifihd","beinseriesvicehd":"beinseriesvicehd","beinseriesvice":"beinseriesvicehd","brt1hd":"brt1hd","brt2hd":"brt2hd","cocuksmarthd":"cocuksmarthd","dizismartmaxhd":"dizismartmaxhd","dizismartpremiumhd":"dizismartpremiumhd","filmboxhd":"filmboxhd","kontvhd":"kontvhd","kraltvhd":"kraltvhd","moviesmartactionhd":"moviesmartactionhd","moviesmartclassichd":"moviesmartclassichd","moviesmartfamilyhd":"moviesmartfamilyhd","moviesmartfesthd":"moviesmartfesthd","moviesmartgoldhd":"moviesmartgoldhd","moviesmartplatinhd":"moviesmartplatinhd","moviesmartplatin2hd":"moviesmartplatin2hd","moviesmartpremiumhd":"moviesmartpremiumhd","moviesmartpremium2hd":"moviesmartpremium2hd","moviesmartturkhd":"moviesmartturkhd","nr1askhd":"nr1askhd","nr1damarhd":"nr1damarhd","nr1dancehd":"nr1dancehd","nr1hd":"nr1hd","nr1turkhd":"nr1turkhd","powertvhd":"powertvhd","sporsmarthd":"sporsmarthd","sporsmart":"sporsmarthd","trt1hd":"trt1hd","trthaberhd":"trthaberhd","trtsporhd":"trtsporhd","trtworldhd":"trtworldhd","tgrt":"tgrthaber","foxtv":"now"}, LOGO_FB = {};
+function logoFor(k) {
+  var f = foldT(k).replace(/[^a-z0-9]/g, ''); if (!f) return '';
+  var n = LOGOS[f] || LOGOS[f.replace(/tv$/, '')] || LOGOS[f + 'tv'] || LOGOS[f.replace(/turk$/, '')];
+  return n ? (UPD.base || 'https://bakiserious.github.io/kuztv/') + 'logos/' + n + '.png' : '';
+}
 document.addEventListener('error', function (e) {
   var im = e.target; if (!im || im.tagName !== 'IMG') return;
+  var fb = LOGO_FB[im.getAttribute('src')]; if (fb) { im.setAttribute('src', fb); return; }
   var k = im.getAttribute('data-err');
   if (k === 'tile') imgFail(im);
   else if (k === 'ytbg') { if (im.parentNode) im.parentNode.classList.remove('hasbg'); if (im.parentNode) im.parentNode.removeChild(im); }
@@ -1604,7 +1617,7 @@ function heroFor(x) {
   clearTimeout(heroT); clearTimeout(heroInfoT);
   if (x.k === 'pnav' && x.live) { var g0 = liveGuide(), sb = x.tab.split('|')[1] || '', n0 = !sb ? g0.all.length : sb === 'cats' ? S.cats.live.length : (sb.indexOf('l:') === 0 ? g0.langs[sb.slice(2)] : g0.th[sb] || []).length;
     $('#hero-t').textContent = 'Canlı TV' + (x.name === 'Tümü' ? '' : ' • ' + x.name); $('#hero-m').innerHTML = '<span class="tag">CANLI</span><span>' + n0 + (sb === 'cats' ? ' kategori' : ' kanal') + '</span>';
-    $('#hero-p').textContent = 'Türler arasında geçmek için sağ/sol, açmak için OK. Aynı kanalın HD/FHD/SD kopyaları tek kanalda birleşti; biri açılmazsa yedeği kendiliğinden denenir.'; heroImg('', false); return; }
+    $('#hero-p').textContent = isTouch() ? 'Kanala dokun, hemen açılsın.' : 'Türler arasında geçmek için sağ/sol, açmak için OK. Aynı kanalın HD/FHD/SD kopyaları tek kanalda birleşti; biri açılmazsa yedeği kendiliğinden denenir.'; heroImg('', false); return; }
   if (x.k === 'pnav') { var pp = findPlat(x.tab.slice(2).split('|')[0]); $('#hero-t').textContent = (pp ? pp.name : '') + (x.name === 'Ana Sayfa' ? '' : ' • ' + x.name); $('#hero-m').innerHTML = '<span class="tag">PLATFORM</span><span>' + (pp ? pp.series.length + ' dizi  •  ' + pp.movie.length + ' film' : '') + '</span>'; $('#hero-p').textContent = 'Diziler, Filmler, Yeni ve Popüler ve Listem arasında geçmek için sağ/sol, açmak için OK.'; heroImg('', false); return; }
   if (x.k === 'app') { var fa = appFind(x); $('#hero-t').textContent = x.name; $('#hero-m').innerHTML = '<span class="tag">UYGULAMA</span><span>' + esc(x.sub) + '</span>'; $('#hero-p').textContent = window.tizen ? (fa ? 'OK ile TV\'deki ' + x.name + ' uygulaması açılır. Çıkınca Kuz TV\'ye geri dönersin.' : x.name + ' bu TV\'de yüklü değil. TV\'nin uygulama mağazasından yükleyince buradan tek tuşla açılır.') : 'OK ile ' + x.name + ' sitesi tarayıcıda açılır.'; heroImg('', false); return; }
   if (x.k === 'yt') {
@@ -1654,15 +1667,30 @@ function heroFor(x) {
 var EPG = {};
 function b64(t) { try { return decodeURIComponent(escape(atob(t || ''))); } catch (e) { return t || ''; } }
 function hm(ts) { var d = new Date(ts * 1000); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+/* yayın akışı: kanalın HD/FHD/SD kopyalarından hangisinde varsa onu kullan */
+function epgTry(x, lim) {
+  var ids = (x.eids && x.eids.length ? x.eids : [x.id.slice(1)]).slice(0, 4), i = 0, now = Date.now() / 1000;
+  function one() {
+    if (i >= ids.length) return Promise.resolve(null);
+    var id = ids[i++];
+    return xtApi('get_short_epg', '&stream_id=' + id + '&limit=' + lim).then(function (r) {
+      var ok = arr(r && r.epg_listings).some(function (e) { return +e.stop_timestamp > now && +e.start_timestamp <= now + 7200; });
+      return ok || i >= ids.length ? r : one();
+    }, function () { return one(); });
+  }
+  return one();
+}
 function epgFor(x) {
   if (!S.cfg || S.cfg.type !== 'xtream' || !x || x.k !== 'live') return Promise.resolve(null);
   var sid = x.id.slice(1), c = EPG[sid];
   if (c && Date.now() - c.t < 300000 && (!c.v || c.v.now.e > Date.now() / 1000)) return Promise.resolve(c.v);
-  return xtApi('get_short_epg', '&stream_id=' + sid + '&limit=4').then(function (r) {
+  return epgTry(x, 6).then(function (r) {
     var now = Date.now() / 1000, l = arr(r && r.epg_listings).map(function (e) {
       return { title: b64(e.title), desc: b64(e.description), s: +e.start_timestamp, e: +e.stop_timestamp };
     }).filter(function (e) { return e.e > now && e.title; });
-    var v = l.length ? { now: l[0], next: l[1] || null } : null; EPG[sid] = { t: Date.now(), v: v }; return v;
+    l.sort(function (a, b) { return a.s - b.s; });
+    var ni = -1; for (var q = 0; q < l.length; q++) if (l[q].s <= now) { ni = q; break; }
+    var v = ni >= 0 ? { now: l[ni], next: l[ni + 1] || null } : null; EPG[sid] = { t: Date.now(), v: v }; return v;
   }, function () { EPG[sid] = { t: Date.now(), v: null }; return null; });
 }
 function epgText(v) {
@@ -2173,6 +2201,7 @@ function osd(s, stay) {
   $('#osd-t').textContent = (x.k === 'live' ? (S.playIdx + 1) + '   ' : '') + (x.ep && x.sname ? x.sname + ' — ' + x.name : x.name || '');
   var extra = x.k === 'live'
     ? (S.ts && S.ts.x === x ? 'Sol/Sağ: 1 dk geri/ileri   •   ⏪/⏩: 10 dk   •   Yeşil: canlıya dön'
+      : isTouch() ? (S.epg ? 'Şimdi: ' + S.epg.now.title + (S.epg.next ? '   •   Sonra: ' + S.epg.next.title + ' (' + hm(S.epg.next.s) + ')' : '') : 'Ekrana dokun: düğmeleri aç/kapat')
       : (x.arc && x.xc ? 'Sol ok: geri sar   •   Yeşil: programı baştan   •   ' : '') + (S.epg ? 'Şimdi: ' + S.epg.now.title + (S.epg.next ? '   •   Sonra: ' + S.epg.next.title + ' (' + hm(S.epg.next.s) + ')' : '') : 'OK: kanal listesi   •   Yukarı/Aşağı veya numara: kanal değiştir   •   0: önceki kanal'))
     : (x.ep ? 'Sağ/Sol: sar   •   P+ / N: sonraki bölüm   •   P− / P: önceki bölüm   •   Aşağı: ses ve altyazı' : 'Aşağı: ses ve altyazı   •   Sağ/Sol: ileri/geri sar');
   $('#osd-s').textContent = s || extra;
@@ -2258,16 +2287,17 @@ function trackKey(k) {
 function closeTracks() { S.trkOpen = false; $('#trk').classList.add('hide'); }
 
 /* kanal listesi ve numarayla geçiş */
-function openCh() { S.chOpen = true; S.chSel = S.playIdx; $('#chlist').classList.remove('hide'); renderCh(); $('#osd').classList.add('off'); document.body.classList.remove('osdon'); }
+function openCh() { S.chScrolled = false; S.chOpen = true; S.chSel = S.playIdx; $('#chlist').classList.remove('hide'); renderCh(); $('#osd').classList.add('off'); document.body.classList.remove('osdon'); }
 function closeCh() { S.chOpen = false; $('#chlist').classList.add('hide'); }
 function renderCh() {
-  var L = S.playList, n = L.length, sel = S.chSel, st = Math.max(0, Math.min(sel - 5, n - 11)), h = '';
-  for (var i = st; i < Math.min(n, st + 11); i++) {
+  var L = S.playList, n = L.length, sel = S.chSel, tch = isTouch(), win = tch ? 300 : 11, st = Math.max(0, Math.min(sel - (tch ? 20 : 5), n - win)), h = '';
+  for (var i = st; i < Math.min(n, st + win); i++) {
     var x = L[i];
-    h += '<div class="ch' + (i === sel ? ' focus' : '') + (i === S.playIdx ? ' cur' : '') + '"><span class="no">' + (i + 1) + '</span>' +
+    h += '<div class="ch' + (i === sel ? ' focus' : '') + (i === S.playIdx ? ' cur' : '') + '" data-i="' + i + '"><span class="no">' + (i + 1) + '</span>' +
       (x.logo ? '<img src="' + esc(x.logo) + '" data-err="hide">' : '<i class="noimg"></i>') + '<span class="cn">' + esc(x.k === 'live' ? lvClean(x.name) : x.name) + '</span>' + (x.arc && x.xc ? '<b class="charc">⏪</b>' : '') + '</div>';
   }
   $('#ch-items').innerHTML = h;
+  if (tch) { var fo = document.querySelector('#ch-items .ch.focus'); if (fo && !S.chScrolled) { S.chScrolled = true; try { fo.scrollIntoView({ block: 'center' }); } catch (e) {} } }
   var fx = L[sel], fe = document.querySelector('#ch-items .ch.focus');
   if (fx && fe && fx.k === 'live') {
     clearTimeout(S.chEpgT);
@@ -2665,7 +2695,7 @@ function startWith(cfg) {
     return loadAll().then(openProfiles);
   });
 }
-var APP_VER = '3.3.0';
+var APP_VER = '3.4.0';
 function showVer() { var t = 'Kuz TV sürüm ' + APP_VER + (S.lastLoad ? '  •  Liste: ' + new Date(S.lastLoad).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : ''); ['#ver-p', '#ver-s'].forEach(function (q) { var e = $(q); if (e) e.textContent = t; }); }
 setInterval(showVer, 5000);
 /* TV uygulamayı arka planda uzun süre bekletip geri getirirse sayfayı tazele: yeni kurulan sürüm ve güncel liste gelsin */
@@ -2726,12 +2756,33 @@ function init() {
       if (PZ.on && e.target.closest && e.target.closest('#pz')) { pzClick(e); return; }
       if (e.target.closest && e.target.closest('#skipbtn')) { skipDo(); return; }
       var lb = e.target.closest && e.target.closest('#livenav button');
-      if (lb) { var la = lb.dataset.a; if (la === 'pp') togglePause(); else if (la === 'g') liveGreen(); else if (la === 'prev') prevChannel(); else liveSeek(+la); return; }
+      if (lb) { var la = lb.dataset.a; if (la === 'pp') togglePause(); else if (la === 'g') liveGreen(); else if (la === 'prev') prevChannel(); else if (la === 'ch') openCh(); else if (la === 'back') back(); else liveSeek(+la); return; }
       var eb = e.target.closest && e.target.closest('#ep-prev,#ep-next,#nextcard');
       if (eb) { epJump(eb.id === 'ep-prev' ? -1 : 1); return; }
       var pl = e.target.closest && e.target.closest('.pline');
       if (pl && S.cur && S.cur.k !== 'live') { seekTo(e); return; }
+      if (S.chOpen) {
+        var ci = e.target.closest && e.target.closest('#ch-items .ch');
+        if (ci) { var cn = +ci.dataset.i; closeCh(); if (cn !== S.playIdx && S.playList[cn]) play(S.playList[cn], S.playList, cn, 0); return; }
+        if (!(e.target.closest && e.target.closest('#chlist'))) closeCh();
+        return;
+      }
+      if (isTouch() && S.cur && S.cur.k === 'live' && !S.trkOpen) {
+        if ($('#osd').classList.contains('off')) osd(''); else { clearTimeout(osdTimer); $('#osd').classList.add('off'); document.body.classList.remove('osdon'); }
+        return;
+      }
       if (!S.chOpen && !S.trkOpen) { if (S.cur && S.cur.k === 'live') openCh(); else togglePause(); } return; }
+    if (S.view === 'guide') {
+      var gb = e.target.closest && e.target.closest('.g-tch button');
+      if (gb) { var gg = gb.dataset.g, now = Date.now() / 1000;
+        if (gg === 'pu' || gg === 'pd') { var st = gg === 'pu' ? -GD.ROWS : GD.ROWS; GD.row = Math.max(0, Math.min(GD.list.length - 1, GD.row + st)); GD.top = Math.max(0, Math.min(GD.list.length - GD.ROWS, GD.top + st)); if (GD.row < GD.top || GD.row >= GD.top + GD.ROWS) GD.row = GD.top; guideRender(); }
+        else if (gg === 'now') { GD.t = now; GD.t0 = Math.floor(now / 1800) * 1800; guideRender(); }
+        else guideKey(gg === 'l' ? KEY.L : KEY.R);
+        return; }
+      var gr = e.target.closest && e.target.closest('.g-row');
+      if (gr) { var ri = +gr.dataset.r; if (GD.list[ri]) { GD.row = ri; play(GD.list[ri], GD.list, ri, 0); } return; }
+      return;
+    }
     if (S.view === 'browse') {
       var nv = e.target.closest && e.target.closest('.nv'); if (nv) { setTab(nv.dataset.tab); return; }
       var tl = e.target.closest && e.target.closest('.tile'); if (tl) { B.row = +tl.closest('.brow').dataset.r; B.cols[B.row] = +tl.dataset.i; updBrowse(); browseKey(KEY.OK); }
@@ -4175,7 +4226,7 @@ function guideEpg(x) {
   if (c && (c.loading || Date.now() - c.at < 600000)) return;
   GD.ep[sid] = { loading: true, at: Date.now(), l: c ? c.l : [] };
   GD.q.push(function () {
-    return xtApi('get_short_epg', '&stream_id=' + sid + '&limit=14').then(function (r) {
+    return epgTry(x, 14).then(function (r) {
       var now = Date.now() / 1000 - 4 * 3600;
       GD.ep[sid] = { at: Date.now(), l: arr(r && r.epg_listings).map(function (e) { return { title: b64(e.title), desc: b64(e.description), s: +e.start_timestamp, e: +e.stop_timestamp }; }).filter(function (e) { return e.e > now && e.title; }).sort(function (a, b) { return a.s - b.s; }) };
     }, function () { GD.ep[sid] = { at: Date.now(), l: [] }; });
@@ -4197,7 +4248,7 @@ function guideProg(x, t) { var c = GD.ep[x.id.slice(1)], l = c ? c.l : []; for (
 function guideRender() {
   var L = GD.list, el = $('#guide'); if (!el) return;
   var t0 = GD.t0, t1 = t0 + GD.SPAN * 60, now = Date.now() / 1000, W = GD.SPAN * GD.PXM;
-  var head = '<div class="g-head"><h1>' + esc(GD.title) + '</h1><div class="g-sel" id="g-sel"></div></div>';
+  var head = '<div class="g-head"><h1>' + esc(GD.title) + (isTouch() ? '<div class="g-tch"><button data-g="pu">▲</button><button data-g="pd">▼</button><button data-g="l">‹ Önceki</button><button data-g="now">Şimdi</button><button data-g="r">Sonraki ›</button></div><small class="g-tip">Kanala dokun: izle</small>' : '') + '</h1><div class="g-sel" id="g-sel"></div></div>';
   var ruler = '<div class="g-rul"><div class="g-ch0">' + new Date(t0 * 1000).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }) + '</div><div class="g-tl" style="width:' + W + 'px">';
   for (var m = 0; m < GD.SPAN; m += 30) ruler += '<span style="left:' + (m * GD.PXM) + 'px">' + hm(t0 + m * 60) + '</span>';
   ruler += '</div></div>';
@@ -4211,11 +4262,11 @@ function guideRender() {
       var sel = r === GD.row && p.s <= GD.t && p.e > GD.t, live = p.s <= now && p.e > now;
       cells += '<div class="g-p' + (sel ? ' focus' : '') + (live ? ' now' : '') + (p.e <= now ? ' past' : '') + '" style="left:' + left + 'px;width:' + w + 'px"><b>' + esc(p.title) + '</b><small>' + hm(p.s) + ' – ' + hm(p.e) + '</small></div>';
     });
-    if (!l.length) cells = '<div class="g-p empty' + (r === GD.row ? ' focus' : '') + '" style="left:0;width:' + (W - 6) + 'px"><b>' + (c && c.loading ? 'Yükleniyor…' : 'Yayın akışı yok') + '</b><small>' + esc(x.name) + '</small></div>';
-    rows += '<div class="g-row' + (r === GD.row ? ' cur' : '') + (S.cur && S.cur.id === x.id ? ' playing' : '') + '"><div class="g-ch">' + (x.logo ? '<img src="' + esc(x.logo) + '" data-err="hide">' : '') + '<span><i>' + (x.no || r + 1) + '</i>' + esc(x.name) + '</span></div><div class="g-cells" style="width:' + W + 'px">' + cells + '</div></div>';
+    if (!cells) cells = '<div class="g-p empty' + (r === GD.row ? ' focus' : '') + '" style="left:0;width:' + (W - 6) + 'px"><b>' + (c && c.loading ? 'Yükleniyor…' : 'Yayın akışı yok') + '</b><small>' + esc(x.name) + '</small></div>';
+    rows += '<div data-r="' + r + '" class="g-row' + (r === GD.row ? ' cur' : '') + (S.cur && S.cur.id === x.id ? ' playing' : '') + '"><div class="g-ch">' + (x.logo ? '<img src="' + esc(x.logo) + '" data-err="hide">' : '') + '<span><i>' + (x.no || r + 1) + '</i>' + esc(x.name) + '</span></div><div class="g-cells" style="width:' + W + 'px">' + cells + '</div></div>';
   }
   var nl = now >= t0 && now < t1 ? '<div class="g-now" style="left:' + (380 + (now - t0) / 60 * GD.PXM) + 'px"></div>' : '';
-  el.innerHTML = head + ruler + '<div class="g-body">' + rows + nl + '</div><div class="g-help">OK: izle  •  Sağ/Sol: programlar  •  Yukarı/Aşağı: kanallar  •  Geri: çık</div>';
+  el.innerHTML = head + ruler + '<div class="g-body">' + rows + nl + '</div>' + (isTouch() ? '' : '<div class="g-help">OK: izle  •  Sağ/Sol: programlar  •  Yukarı/Aşağı: kanallar  •  Geri: çık</div>');
   applySt(el);
   var x0 = L[GD.row], pr = x0 && guideProg(x0, GD.t).p, sel = $('#g-sel');
   if (sel && x0) sel.innerHTML = '<b>' + esc(x0.name) + '</b>' + (pr ? '<div class="gt">' + esc(pr.title) + '  <small>' + hm(pr.s) + ' – ' + hm(pr.e) + (pr.s <= now && pr.e > now ? '  •  ŞİMDİ' : '') + '</small></div><p>' + esc(pr.desc || '') + '</p>' : '<div class="gt">Bilgi yok</div>');
