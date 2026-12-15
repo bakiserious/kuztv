@@ -1,0 +1,174 @@
+
+<div id="intro"><div class="in-glow"></div><div class="in-line"></div><div class="in-rib"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="in-stage"><div class="in-logo"><span>K</span><span>U</span><span>Z</span><b>T</b><b>V</b><div class="in-shine"></div></div><div class="in-bar"></div><div class="in-sub">ev sineması</div></div><div class="in-sp"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<div id="splash"><div class="logo"><span>K</span><span>U</span><span>Z</span><b>TV</b></div><div class="splash-line"></div></div>
+<object id="av" type="application/avplayer"></object>
+<video id="vid" playsinline></video>
+
+<!-- GİRİŞ -->
+<div id="v-login" class="view hide">
+  <div class="login-box">
+    <div class="logo big">KUZ<b>TV</b></div>
+    <p class="sub">Listeni bir kere ekle, gerisi otomatik.</p>
+    <div class="row">
+      <button class="f tab on" data-t="xtream">Sunucu + kullanıcı adı</button>
+      <button class="f tab" data-t="m3u">M3U linki</button>
+    </div>
+    <div id="lx">
+      <input class="f" id="i-server" placeholder="Sunucu adresi (http://...:8080)">
+      <input class="f" id="i-user" placeholder="Kullanıcı adı">
+      <input class="f" id="i-pass" placeholder="Şifre">
+    </div>
+    <div id="lm" class="hide"><input class="f" id="i-m3u" placeholder="M3U linki (http://...)"></div>
+    <button class="f btn red" id="b-save">Kaydet ve başla</button>
+    <p id="login-msg" class="msg"></p>
+  </div>
+</div>
+
+<!-- BAĞLANIYOR (açılışta giriş kutusu yerine) -->
+<div id="v-wait" class="view hide">
+  <div class="wait-box"><div class="logo big">KUZ<b>TV</b></div><div class="spin"></div><p id="wait-t"></p>
+  <button class="f btn hide" id="wait-acc">Hesap bilgilerini değiştir</button></div>
+</div>
+
+<!-- PROFİL SEÇİMİ -->
+<div id="v-profile" class="view hide">
+  <div id="pbg"><div class="pbg-i"></div><div class="pbg-t"></div></div>
+  <div class="logo">KUZ<b>TV</b></div>
+  <h1>Kim izliyor?</h1>
+  <div class="ver" id="ver-p"></div>
+  <div class="profs" id="profs"></div>
+  <div id="pbar"></div>
+  
+</div>
+
+<!-- PROFİL DÜZENLE -->
+<div id="v-pedit" class="view hide">
+  <h1 id="pe-h">Profili düzenle</h1>
+  <div class="pe-wrap">
+    <div class="pe-left"><span class="av avs" id="pe-av"></span></div>
+    <div class="pe-right">
+      <input class="f" id="pe-name" maxlength="14" placeholder="Profil adı" autocomplete="off">
+      <div class="pe-lbl">Kim için?</div>
+      <div class="pe-types" id="pe-types"></div>
+      <div class="pe-lbl">Resmini seç</div>
+      <div class="pe-avs" id="pe-avs"></div>
+      <div class="pe-msg" id="pe-msg"></div>
+      <div class="pe-btns"><button class="f pbtn ok" id="pe-save">Kaydet</button><button class="f pbtn" id="pe-cancel">Vazgeç</button><button class="f pbtn del" id="pe-del">Profili sil</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- DERS -->
+
+<!-- OYUN -->
+<div id="v-yt" class="view hide"><iframe id="yt-fr" tabindex="-1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen src="about:blank"></iframe><div id="yt-hint"></div></div>
+
+<!-- ŞİFRE -->
+<div id="v-pin" class="view hide">
+  <div class="pin-box">
+    <div class="pin-lock"><i class="lk-a"></i><i class="lk-b"></i><i class="lk-k"></i></div>
+    <h1>Gizli bölüm</h1>
+    <p class="sub">Şifreyi gir (kumanda veya ekran klavyesi)</p>
+    <div id="pin-dots"></div>
+    <p id="pin-msg" class="msg"></p>
+    <div id="pin-kb"></div>
+  </div>
+</div>
+
+<!-- ANA EKRAN (Netflix tarzı) -->
+<div id="v-browse" class="view hide">
+  <div id="hero"><div class="himg" id="hero-a"></div><div class="himg" id="hero-b"></div><div id="hero-fade"></div>
+    <div id="hero-txt"><h1 id="hero-t"></h1><div id="hero-m" class="meta"></div><p id="hero-p"></p></div>
+  </div>
+  <div id="nav">
+    <div class="logo">KUZ<b>TV</b></div>
+    <div id="tabs">
+      <button class="nv" data-tab="home">Ana Sayfa</button>
+      <button class="nv" data-tab="live">Canlı TV</button>
+      <button class="nv" data-tab="movie">Filmler</button>
+      <button class="nv" data-tab="series">Diziler</button>
+      <button class="nv" data-tab="plat">Platformlar</button>
+      <button class="nv" data-tab="fav">Listem</button>
+      <button class="nv" data-tab="search">⌕ Ara</button>
+      <button class="nv" data-tab="settings">⚙</button>
+    </div>
+    <span id="clock"></span>
+  </div>
+  <div id="rows-vp"><div id="rows"></div></div>
+</div>
+
+<!-- IZGARA: tümünü gör / arama -->
+<div id="v-grid" class="view hide">
+  <h1 id="grid-t"></h1>
+  <input id="q" class="hide" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Ara: film, dizi, kanal…">
+  <div id="kb" class="hide"></div>
+  <div id="gcount" class="hide"></div>
+  <div class="scroll" id="grid-sc"><div class="grid" id="grid"></div></div>
+</div>
+
+<!-- DETAY -->
+<div id="v-detail" class="view hide">
+  <div id="d-bg"></div><div id="d-fade"></div>
+  <div class="scroll" id="d-sc">
+    <div id="d-info">
+      <h1 id="d-t"></h1><div id="d-m" class="meta"></div><div id="d-adv"></div>
+      <div id="d-et"></div><p id="d-p"></p><div id="d-cast"></div>
+      <div id="d-rate"></div>
+      <div id="d-btns"></div>
+    </div>
+    <div id="d-coll" class="hide"></div>
+    <h2 id="d-eph" class="hide">Bölümler</h2>
+    <div class="row" id="d-seasons"></div>
+    <div id="d-eps"></div>
+  </div>
+  <div id="d-lang" class="hide"></div>
+  <div class="hide">
+  </div>
+</div>
+
+<!-- PROGRAM REHBERİ -->
+<div id="v-guide" class="view hide"><div id="guide"></div></div>
+
+<!-- AYARLAR -->
+<div id="v-settings" class="view hide">
+  <h1>Ayarlar <small class="ver" id="ver-s"></small></h1>
+  <div class="setlist">
+    <button class="f btn red" id="s-cats">Diller ve kategoriler (+18, çocuk ayarı)</button>
+    <button class="f btn" id="s-trsub">Türkçe altyazı (yabancı içerik): Açık</button>
+    <input class="f" id="s-oskey" placeholder="OpenSubtitles API anahtarı (opensubtitles.com → API Consumers)" autocomplete="off">
+    <button class="f btn" id="s-ossave">Anahtarı kaydet</button>
+    <button class="f btn" id="s-prev">Hareketli tanıtım: Açık (sesli)</button>
+    <button class="f btn" id="s-diag-btn">Bağlantı testi (altyazı, çeviri, Netflix, YouTube)</button>
+    <div id="s-diag" class="diag"></div>
+    <button class="f btn" id="s-wtest">Ekran testi (beyaz / gri / siyah ekran)</button>
+    <button class="f btn" id="s-sleep">Uyku zamanlayıcısı: Kapalı</button>
+    <button class="f btn" id="s-sync">Cihazları eşitle (kaldığın yer, Listem, puanlar)</button>
+    <button class="f btn" id="s-upd">Güncellemeleri denetle</button>
+    <button class="f btn" id="s-refresh">Listeyi yenile</button>
+    <button class="f btn" id="s-clearhist">İzleme geçmişini temizle</button>
+    <button class="f btn" id="s-logout">Hesabı değiştir</button>
+  </div>
+  <p id="set-msg" class="msg"></p>
+  <p class="help">Kumanda: Ok tuşları gezinir, OK açar, Geri döner.<br>Canlı TV'de Yeşil tuş kanalı Listem'e ekler / çıkarır.<br>Film/dizi izlerken: Sağ/Sol 30 sn ileri / 10 sn geri, Aşağı: ses ve altyazı.<br>Canlı TV'de: OK kanal listesi, Yukarı/Aşağı veya numara tuşları kanal değiştirir.<br>İzlerken Sarı tuş: uyku zamanlayıcısı (30 / 60 / 90 / 120 dk).</p>
+</div>
+
+<div id="v-cats" class="view hide"><div id="cats-body"></div></div>
+
+<!-- OYNATICI -->
+<div id="v-player" class="view hide">
+  <div id="subs"></div>
+  <div id="chnum" class="hide"></div>
+  <div id="chlist" class="hide"><h3 id="ch-title">Kanallar</h3><div id="ch-items"></div><p class="chh">Yukarı/Aşağı: seç  •  OK: izle  •  Geri: kapat</p></div>
+  <div id="trk" class="hide"><div class="tcol"><h3>Ses</h3><div id="trk-a"></div></div><div class="tcol"><h3>Altyazı</h3><div id="trk-s"></div></div><p class="chh">OK: seç  •  Geri: kapat</p></div>
+  <div id="pz" class="hide"></div>
+  <div id="skipbtn" class="hide"></div>
+  <div id="nextcard" class="hide"><small>Sonraki bölüm</small><div id="next-t"></div><div class="nc-btn"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>Sonraki Bölüm</div><span id="next-s"></span></div>
+  <div id="osd"><div id="osd-t"></div><div id="osd-s"></div>
+    <div id="epnav" class="hide"><button id="ep-prev" tabindex="-1">‹  Önceki bölüm</button><button id="ep-next" tabindex="-1">Sonraki bölüm  ›</button></div>
+    <div class="pline"><div class="bar"><div id="osd-b"></div></div><span id="osd-time"></span></div>
+  </div>
+</div>
+
+<div id="toast" class="hide"></div>
+<div id="loading" class="hide"><div class="spin"></div><div>Liste yükleniyor…</div></div>
+<div id="pgo"><div class="pgo-av"></div><i class="pgo-ring"></i></div>
