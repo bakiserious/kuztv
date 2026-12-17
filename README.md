@@ -1,0 +1,1 @@
+Combo Teyp guncelleme dali.
