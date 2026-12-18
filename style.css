@@ -1115,3 +1115,21 @@ html.port .tile.top img{margin-left:180px;width:320px;height:480px;border-radius
 html.port .tile.top .tp{left:180px;width:320px;height:480px;border-radius:10px}
 html.port .tile.top .tp{font-size:32px}
 html.port .brow:has(.tile.top){padding-bottom:40px}
+
+/* ---------- cihaza göre ayar (3.5.0) ---------- */
+#s-devlist{margin:0 0 20px 40px;display:flex;flex-direction:column}
+#s-devlist p{color:#999;font-size:22px}
+html.lite .view,html.lite .ease,html.lite .btn,html.lite .nv,html.lite .nv:after,html.lite .tile,html.lite .brow,html.lite .brow h3,html.lite .strip,html.lite #rows,html.lite #hero-txt,html.lite .himg{transition:none!important}
+html.lite #rows.anim .brow,html.lite #rows.anim .brow .tile,html.lite #nav.anim .nv,html.lite #nav.anim .logo{animation:none!important}
+html.lite .tile.focus{box-shadow:none}
+html.bigtxt #hero-p{font-size:31px;max-height:140px}
+html.bigtxt .meta{font-size:30px}
+html.bigtxt .brow h3{font-size:37px}
+html.bigtxt .tile .nm{font-size:24px}
+html.bigtxt #d-p{font-size:32px}
+html.bigtxt #clock{font-size:36px}
+html.edge .view:not(#v-player):not(#v-yt){transform:scale(var(--edge))}
+html.clr-warm body:not(.playing):after,html.clr-dim body:not(.playing):after{content:'';position:fixed;left:0;top:0;width:100%;height:100%;z-index:99990;pointer-events:none;background:#ffe0b0;mix-blend-mode:multiply}
+html.clr-dim body:not(.playing):after{background:rgba(0,0,0,.28);mix-blend-mode:normal}
+#v-settings.scroll{position:absolute}
+.touch #v-settings.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch}

@@ -1,0 +1,13 @@
+{
+ "v": 1,
+ "devices": [
+  {"id": "mistick", "name": "Mi Stick / Mi TV Stick", "match": ["MiTV", "Mi TV Stick"], "set": {"fx": "lite", "img": "small", "prev": "off", "buf": 8}},
+  {"id": "mibox", "name": "Mi Box", "match": ["MIBOX", "Mi Box"], "set": {"fx": "lite", "img": "small", "prev": "off", "buf": 8}},
+  {"id": "philipsmi", "name": "Philips + Mi", "match": [], "set": {"fx": "lite", "img": "small", "prev": "off", "buf": 8, "txt": "big"}},
+  {"id": "tu8000", "name": "Samsung TU8000 (ev, 55 inç)", "match": ["[UQ]E\\d\\dTU8", "TU80"], "set": {}},
+  {"id": "q60d", "name": "Samsung Q60D", "match": ["QE\\d\\dQ60D", "Q60D"], "set": {}},
+  {"id": "samsung", "name": "Diğer Samsung TV", "match": ["Tizen"], "set": {}},
+  {"id": "weak", "name": "Eski / yavaş TV kutusu", "match": [], "set": {"fx": "lite", "img": "small", "prev": "off", "buf": 8}},
+  {"id": "normal", "name": "Normal (ayar yok)", "match": [], "set": {}}
+ ]
+}

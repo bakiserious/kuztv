@@ -35,6 +35,77 @@ function http(url, json) {
   });
 }
 
+
+/* ---------- CİHAZA GÖRE AYAR ----------
+   Cihazın modeli okunur, GitHub'daki devices.json listesinden uygun ayar alınır. Listede yoksa hiçbir şey değişmez.
+   Ayarlar > "Bu TV hangisi?" ile elle seçilebilir; seçim yalnız o cihazda saklanır. */
+var DEVDB = {"v":1,"devices":[{"id":"mistick","name":"Mi Stick / Mi TV Stick","match":["MiTV","Mi TV Stick"],"set":{"fx":"lite","img":"small","prev":"off","buf":8}},{"id":"mibox","name":"Mi Box","match":["MIBOX","Mi Box"],"set":{"fx":"lite","img":"small","prev":"off","buf":8}},{"id":"philipsmi","name":"Philips + Mi","match":[],"set":{"fx":"lite","img":"small","prev":"off","buf":8,"txt":"big"}},{"id":"tu8000","name":"Samsung TU8000 (ev, 55 inç)","match":["[UQ]E\\d\\dTU8","TU80"],"set":{}},{"id":"q60d","name":"Samsung Q60D","match":["QE\\d\\dQ60D","Q60D"],"set":{}},{"id":"samsung","name":"Diğer Samsung TV","match":["Tizen"],"set":{}},{"id":"weak","name":"Eski / yavaş TV kutusu","match":[],"set":{"fx":"lite","img":"small","prev":"off","buf":8}},{"id":"normal","name":"Normal (ayar yok)","match":[],"set":{}}]};
+var DEV = { model: '', cur: null, set: {} };
+function devDb() { var d = store('devdb'); return d && Array.isArray(d.devices) && d.v >= DEVDB.v ? d : DEVDB; }
+function devById(id) { return devDb().devices.filter(function (d) { return d.id === id; })[0] || null; }
+function devAuto() {
+  var t = (DEV.model + ' ' + navigator.userAgent), L = devDb().devices;
+  for (var i = 0; i < L.length; i++) { var m = arr(L[i].match); for (var j = 0; j < m.length; j++) { try { if (new RegExp(m[j], 'i').test(t)) return L[i]; } catch (e) {} } }
+  if (/Android/i.test(t) && !isTouch() && navigator.deviceMemory && navigator.deviceMemory <= 1) return devById('weak');
+  return null;
+}
+function devApply() {
+  var sel = store('dev_sel'), d = (sel && devById(sel)) || devAuto(), o = store('dev_ov') || {}, s = {}, k;
+  DEV.cur = d; DEV.manual = !!(sel && devById(sel));
+  for (k in (d && d.set) || {}) s[k] = d.set[k];
+  for (k in o) s[k] = o[k];
+  DEV.set = s;
+  var h = document.documentElement, e = +s.edge || 0;
+  h.classList.toggle('lite', s.fx === 'lite');
+  h.classList.toggle('bigtxt', s.txt === 'big');
+  h.classList.toggle('edge', e > 0); h.style.setProperty('--edge', String(1 - e / 50));
+  h.classList.toggle('clr-warm', s.clr === 'warm'); h.classList.toggle('clr-dim', s.clr === 'dim');
+  devLabels();
+}
+function devImg(u) { return DEV.set.img === 'small' ? String(u).replace(/(image\.tmdb\.org\/t\/p\/)(original|w\d+(?:_and_h\d+[a-z0-9_]*)?)\//i, '$1w342/') : u; }
+function devBuf(n) { var b = +DEV.set.buf; return b > 0 ? Math.max(2, Math.min(20, b)) : n; }
+var DEV_OPT = {
+  fx: ['s-fx', 'Animasyon', [['full', 'Tam'], ['lite', 'Az (daha akıcı)']]],
+  txt: ['s-txt', 'Yazı boyutu', [['norm', 'Normal'], ['big', 'Büyük']]],
+  edge: ['s-edge', 'Kenar boşluğu', [[0, 'Yok'], [1, 'Az'], [2, 'Orta'], [3, 'Çok']]],
+  clr: ['s-clr', 'Menü rengi', [['norm', 'Normal'], ['warm', 'Sıcak (mavi azaltılmış)'], ['dim', 'Loş']]]
+};
+function devOptIdx(k) { var L = DEV_OPT[k][2], v = DEV.set[k]; for (var i = 0; i < L.length; i++) if (L[i][0] === v) return i; return 0; }
+function devLabels() {
+  var b = $('#s-dev'); if (!b) return;
+  b.textContent = 'Bu TV hangisi?  ' + (DEV.manual ? DEV.cur.name : 'Otomatik' + (DEV.cur ? ' (' + DEV.cur.name + ')' : ' (normal ayar)'));
+  for (var k in DEV_OPT) { var e = $('#' + DEV_OPT[k][0]); if (e) e.textContent = DEV_OPT[k][1] + ': ' + DEV_OPT[k][2][devOptIdx(k)][1]; }
+  if ($('#s-prev') && typeof prevText === 'function') $('#s-prev').textContent = prevText();
+}
+function devPick(open) {
+  var box = $('#s-devlist'); if (!box) return;
+  if (!open) { box.innerHTML = ''; box.classList.add('hide'); return; }
+  var sel = DEV.manual ? DEV.cur.id : '';
+  box.innerHTML = [{ id: '', name: 'Otomatik tanı' }].concat(devDb().devices).map(function (d) { return '<button class="f btn" data-dev="' + esc(d.id) + '">' + (d.id === sel ? '✓  ' : '') + esc(d.name) + '</button>'; }).join('') +
+    '<p>Cihazın kendini şöyle tanıtıyor: ' + esc(devModelText()) + '</p>';
+  box.classList.remove('hide');
+  box.querySelectorAll('button').forEach(function (b) { b.onclick = function () { store('dev_sel', b.dataset.dev || null); store('dev_ov', {}); devPick(false); devApply(); setFocus($('#s-dev')); toast('Ayar uygulandı: ' + (b.dataset.dev ? DEV.cur.name : 'Otomatik')); }; });
+  setFocus(box.querySelectorAll('button')[0]);
+}
+function devModelText() { if (DEV.model) return DEV.model; var m = /Android [^;)]*;\s*([^;)]+?)(?: Build|;|\))/.exec(navigator.userAgent); return m ? m[1] : /Tizen/.test(navigator.userAgent) ? 'Samsung TV' : /Windows/.test(navigator.userAgent) ? 'Windows bilgisayar' : 'bilinmiyor'; }
+function devSettings() {
+  if (!$('#s-dev')) return;
+  $('#s-dev').onclick = function () { devPick($('#s-devlist').classList.contains('hide')); };
+  Object.keys(DEV_OPT).forEach(function (k) { var e = $('#' + DEV_OPT[k][0]); if (e) e.onclick = function () {
+    var L = DEV_OPT[k][2], o = store('dev_ov') || {}; o[k] = L[(devOptIdx(k) + 1) % L.length][0]; store('dev_ov', o); devApply(); }; });
+}
+function devModel(m) { m = String(m || '').trim(); if (!m || m === 'K' || DEV.model.indexOf(m) >= 0) return; DEV.model = (DEV.model + ' ' + m).trim(); devApply(); }
+function devInit() {
+  devApply(); devSettings();
+  try { if (window.webapis && webapis.productinfo) devModel(webapis.productinfo.getRealModel ? webapis.productinfo.getRealModel() : webapis.productinfo.getModel()); } catch (e) {}
+  try { if (window.tizen && tizen.systeminfo) tizen.systeminfo.getPropertyValue('BUILD', function (b) { devModel(b && b.model); }, function () {}); } catch (e) {}
+  try { if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) navigator.userAgentData.getHighEntropyValues(['model']).then(function (r) { devModel(r && r.model); }, function () {}); } catch (e) {}
+  setTimeout(devFetch, 8000);
+}
+function devFetch() {
+  updGet(UPD.base + 'devices.json').then(function (t) { var d = JSON.parse(t); if (d && Array.isArray(d.devices) && d.devices.length) { store('devdb', d); devApply(); } }).catch(function () {});
+}
+
 /* ---------- veri ---------- */
 function normServer(s) { s = s.trim().replace(/\/+$/, ''); if (!/^https?:\/\//i.test(s)) s = 'http://' + s; return s; }
 function xtApi(action, extra) {
@@ -1436,7 +1507,7 @@ function badgeOf(x) {
 }
 function tileHtml(x, style, i) {
   var sa = i < EAGER ? 'src' : 'data-src';
-  var img = x.logo ? '<img alt="" ' + sa + '="' + esc(x.logo) + '" decoding="async" data-err="tile">' : '';
+  var img = x.logo ? '<img alt="" ' + sa + '="' + esc(devImg(x.logo)) + '" decoding="async" data-err="tile">' : '';
   if (style === 'yt') { var yv = ytVid(x); return '<button class="tile plat yt ' + x.cls + (yv ? ' hasbg' : '') + '" data-i="' + i + '">' + (yv ? '<img class="ytbg" src="https://i.ytimg.com/vi/' + yv + '/mqdefault.jpg" data-err="ytbg">' : '') + '<span class="ytp"></span><span class="pn">' + esc(x.name) + '</span><span class="pc">' + esc(x.sub) + '</span></button>'; }
   if (style === 'pnav') return '<button class="tile pnav' + (x.on ? ' on' : '') + '" data-i="' + i + '">' + esc(x.name) + '</button>';
   if (style === 'app') { var f = appFind(x), st = window.tizen ? (f ? 'TV\'de yüklü  •  OK ile aç' : 'Yüklü değil') : 'Sitesini açar'; return '<button class="tile plat appt" data-st="background:linear-gradient(135deg,' + x.col + ',#111 85%)" data-i="' + i + '"><span class="pn">' + esc(x.name) + '</span><span class="pc">' + esc(x.sub) + '</span><span class="pc ps">' + st + '</span></button>'; }
@@ -1444,7 +1515,7 @@ function tileHtml(x, style, i) {
   if (style === 'plat' && x.coll) return '<button class="tile plat coll ' + COLL[x.coll].cls + '" data-i="' + i + '"><span class="ci"></span><span class="pn">' + esc(x.name) + '</span><span class="pc">' + x.plat.live.length + ' kanal  •  ' + x.plat.series.length + ' dizi  •  ' + x.plat.movie.length + ' film</span></button>';
   if (style === 'plat' && x.plat && x.plat.box) return '<button class="tile plat fbox" data-i="' + i + '"><span class="pn">TÜM FİLM<br>VE DİZİLER</span><span class="pc">' + x.plat.series.length + ' dizi  •  ' + x.plat.movie.length + ' film</span></button>';
   if (style === 'plat') return '<button class="tile plat" data-i="' + i + '"><span class="pn">' + esc(x.name) + '</span><span class="pc">' + x.plat.series.length + ' dizi  •  ' + x.plat.movie.length + ' film</span></button>';
-  if (style === 'top') return '<button class="tile top' + (x.logo ? '' : ' noimg') + '" data-i="' + i + '"><span class="num' + (i >= 9 ? ' n2' : '') + '">' + (i + 1) + '</span>' + (x.logo ? '<img alt="" ' + (i < EAGER ? 'src' : 'data-src') + '="' + esc(x.logo) + '" decoding="async" data-err="tile">' : '') + '<span class="tp">' + esc(x.name) + '</span>' + '<span class="nm">' + esc(x.name) + '</span></button>';
+  if (style === 'top') return '<button class="tile top' + (x.logo ? '' : ' noimg') + '" data-i="' + i + '"><span class="num' + (i >= 9 ? ' n2' : '') + '">' + (i + 1) + '</span>' + (x.logo ? '<img alt="" ' + (i < EAGER ? 'src' : 'data-src') + '="' + esc(devImg(x.logo)) + '" decoding="async" data-err="tile">' : '') + '<span class="tp">' + esc(x.name) + '</span>' + '<span class="nm">' + esc(x.name) + '</span></button>';
   var cls = 'tile' + (style === 'wide' ? ' wide' : style === 'cont' ? ' wide cont' : style === 'big' ? ' big' : '') + (x.logo ? '' : ' noimg');
   var pb = style === 'cont' && x.dur ? '<div class="pb"><i data-st="width:' + Math.round(100 * x.pos / x.dur) + '%"></i></div>' : '';
   return '<button class="' + cls + '" data-i="' + i + '">' + img + (isFav(x) ? '<b class="fv">♥</b>' : '') + (x.k === 'live' && x.arc && x.xc ? '<b class="arcb">⏪</b>' : '') + badgeOf(x) + '<span class="nm">' + esc(x.name) + '</span>' + pb + '</button>';
@@ -1537,7 +1608,8 @@ function updBrowse() {
 var heroT = null, heroInfoT = null;
 /* ---------- Netflix gibi hareketli tanıtım: kartın üstünde 2,5 sn durunca filmin kendisinden kısa bir bölüm oynar ---------- */
 var PV = { t: null, x: null, on: false, end: null, muted: false };
-function prevMode() { return store('prev_mode') || 'on'; }
+function prevMode() { return store('prev_mode') || DEV.set.prev || 'on'; }
+function prevText() { var m = prevMode(); return 'Hareketli tanıtım: ' + (m === 'on' ? 'Açık (sesli)' : m === 'mute' ? 'Açık (sessiz)' : 'Kapalı'); }
 function prevOk(x) {
   if (!x || S.view !== 'browse' || prevMode() === 'off' || S.prof === 'x18') return null;
   var f = x.cont ? (findItem(x) || x) : x;
@@ -2110,7 +2182,7 @@ function play(x, list, idx, startMs) {
       AV.setDisplayRect(0, 0, 1920, 1080);
       try { AV.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX'); } catch (e) {}
       try { AV.setStreamingProperty('ADAPTIVE_INFO', 'STARTBITRATE=HIGHEST'); } catch (e) {}
-      try { AV.setBufferingParam('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', x.k === 'live' ? 6 : 4);
+      try { AV.setBufferingParam('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', devBuf(x.k === 'live' ? 6 : 4));
         AV.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', 5); } catch (e) {}
       AV.setListener({
         onbufferingstart: function () { osd('Yükleniyor…', true); stallArm(x); },
@@ -2137,7 +2209,7 @@ function play(x, list, idx, startMs) {
     stopHp();
     var u = srcUrl(x), isHls = /\.m3u8(\?|$)/i.test(u), isTs = !isHls && (/\.ts(\?|$)/i.test(u) || x.k === 'live');
     if (isTs && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
-      var mp = mpegts.createPlayer({ type: 'mpegts', isLive: x.k === 'live', url: u }, { enableWorker: true, enableStashBuffer: true, stashInitialSize: 1024 * 1024, liveBufferLatencyChasing: false, liveSync: false, lazyLoad: false, autoCleanupSourceBuffer: true });
+      var mp = mpegts.createPlayer({ type: 'mpegts', isLive: x.k === 'live', url: u }, { enableWorker: true, enableStashBuffer: true, stashInitialSize: DEV.set.buf ? Math.round(1024 * 1024 * devBuf(6) / 6) : 1024 * 1024, liveBufferLatencyChasing: false, liveSync: false, lazyLoad: false, autoCleanupSourceBuffer: true });
       mp.attachMediaElement(html5); mp.load();
       mp.on(mpegts.Events.ERROR, function () { failPlay(x); });
       S.hp = { destroy: function () { try { mp.pause(); mp.unload(); mp.detachMediaElement(); mp.destroy(); } catch (e) {} } };
@@ -2695,7 +2767,7 @@ function startWith(cfg) {
     return loadAll().then(openProfiles);
   });
 }
-var APP_VER = '3.4.1';
+var APP_VER = '3.5.0';
 function showVer() { var t = 'Kuz TV sürüm ' + APP_VER + (S.lastLoad ? '  •  Liste: ' + new Date(S.lastLoad).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : ''); ['#ver-p', '#ver-s'].forEach(function (q) { var e = $(q); if (e) e.textContent = t; }); }
 setInterval(showVer, 5000);
 /* TV uygulamayı arka planda uzun süre bekletip geri getirirse sayfayı tazele: yeni kurulan sürüm ve güncel liste gelsin */
@@ -2745,7 +2817,7 @@ function mouseSetup() {
   }, true);
 }
 function init() {
-  showVer(); mouseSetup();
+  devInit(); showVer(); mouseSetup();
   document.addEventListener('wheel', onWheel, { passive: false });
   setTimeout(function () { $('#splash').classList.add('out'); setTimeout(function () { $('#splash').classList.add('hide'); }, 600); }, 1100);
   ['PreviousChannel', 'MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'MediaFastForward', 'MediaRewind', 'ColorF0Red', 'ColorF1Green', 'ChannelUp', 'ChannelDown', 'ColorF2Yellow', 'ColorF3Blue', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
